@@ -1,19 +1,184 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
+import { Cloud, HardDrive, Check, X } from "lucide-react";
+import { api, endpoint, keyName } from "@/lib/api";
+import { localDocs, type Paper } from "@/lib/library";
+import { Dialog } from "@/components/ui/dialog";
+
+type Workspace = {
+  ai: boolean;
+  docs: Paper[];
+  refresh: () => Promise<void>;
+  settings: () => void;
+  busy: boolean;
+  setBusy: (value: boolean) => void;
+  error: string;
+  loading: boolean;
+};
+const Context = createContext<Workspace | null>(null);
+export const useWorkspace = () => useContext(Context)!;
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
-  // This is a public UI switch only. The shared API key is configured on the
-  // backend and must never be embedded in the browser bundle.
-  const required = process.env.NEXT_PUBLIC_REQUIRE_API_KEY === "true";
-  const [ready, setReady] = useState(!required);
+  const [ai, setAI] = useState(false);
+  const [docs, setDocs] = useState<Paper[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [host, setHost] = useState("");
   const [key, setKey] = useState("");
-
+  const [reason, setReason] = useState("");
+  const [pending, setPending] = useState(false);
+  const [ready, setReady] = useState(false);
+  const request = useRef(0);
   useEffect(() => {
-    if (required && localStorage.getItem("shodh-api-key")) setReady(true);
-  }, [required]);
-
-  if (!required || ready) return <>{children}</>;
-  return <main className="grid min-h-screen place-items-center p-6"><div className="w-full max-w-sm rounded-2xl border border-border p-6"><div className="mb-6 text-lg font-semibold">Shodh access</div><p className="mb-4 text-sm text-foreground/60">Enter the local API key configured for this environment.</p><input className="mb-3 h-10 w-full rounded-md border border-border bg-transparent px-3 text-sm outline-none" value={key} onChange={e => setKey(e.target.value)} placeholder="API key" type="password"/><Button className="w-full" onClick={() => { localStorage.setItem("shodh-api-key", key); setReady(true); }}>Continue</Button></div></main>;
+    setHost(endpoint());
+    setAI(!!endpoint() && sessionStorage.getItem("shodh:mode") === endpoint());
+    setReady(true);
+  }, []);
+  const refresh = useCallback(async () => {
+    const current = ++request.current;
+    setError("");
+    try {
+      const rows = ai ? await api<Paper[]>("/documents") : await localDocs();
+      if (current === request.current) setDocs(rows);
+    } catch (e) {
+      if (current === request.current) setError((e as Error).message);
+    } finally {
+      if (current === request.current) setLoading(false);
+    }
+  }, [ai]);
+  useEffect(() => {
+    if (ready) void refresh();
+  }, [refresh, ready]);
+  function change(next: boolean) {
+    sessionStorage.setItem("shodh:mode", next ? host : "browser");
+    if (!next) sessionStorage.removeItem(keyName());
+    setKey("");
+    setReason("");
+    setOpen(false);
+    if (next !== ai) {
+      request.current++;
+      window.history.replaceState(null, "", location.pathname);
+      setDocs([]);
+      setLoading(true);
+      setAI(next);
+    } else void refresh();
+  }
+  async function connect() {
+    setPending(true);
+    setReason("");
+    try {
+      const secret = key.trim() || sessionStorage.getItem(keyName());
+      await api("/documents", {}, secret);
+      if (secret) sessionStorage.setItem(keyName(), secret);
+      change(true);
+    } catch (e) {
+      setReason((e as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
+  const settings = () => {
+    if (!busy) {
+      setKey("");
+      setReason("");
+      setOpen(true);
+    }
+  };
+  return (
+    <Context.Provider
+      value={{ ai, docs, loading, refresh, settings, busy, setBusy, error }}
+    >
+      <div key={String(ai)}>{children}</div>
+      <Dialog
+        open={open}
+        onClose={() => {
+          if (!pending) setOpen(false);
+        }}
+        title="Research mode"
+      >
+        <button
+          className="mode-card"
+          disabled={pending}
+          onClick={() => change(false)}
+        >
+          <HardDrive />
+          <span>
+            <b>Browser search</b>
+            <small>
+              Find exact excerpts by keyword. Your PDFs and history stay in this
+              browser.
+            </small>
+          </span>
+          {!ai && <Check />}
+        </button>
+        <form
+          className="mode-card flex-col"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void connect();
+          }}
+        >
+          <div className="flex gap-3">
+            <Cloud />
+            <span>
+              <b>AI answers</b>
+              <small>
+                Ask across languages with Gemini and Cohere. Files, passages and
+                questions go to the shared workspace and providers.
+              </small>
+            </span>
+            {ai && <Check />}
+          </div>
+          {host ? (
+            <>
+              <small className="break-all">{host}</small>
+              <input
+                aria-label="Shodh access key"
+                autoComplete="off"
+                type="password"
+                required={
+                  process.env.NEXT_PUBLIC_REQUIRE_API_KEY === "true" && !ai
+                }
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                placeholder="Shodh access key, if required"
+              />
+              <button className="primary" disabled={pending}>
+                {pending ? "Connecting…" : ai ? "Reconnect" : "Connect to AI"}
+              </button>
+            </>
+          ) : (
+            <small>
+              AI needs a connected server. Browser search is available on this
+              device.
+            </small>
+          )}
+          {reason && (
+            <p role="alert" className="warning">
+              {reason}
+            </p>
+          )}
+        </form>
+        {ai && (
+          <button
+            className="chip mt-4"
+            disabled={pending}
+            onClick={() => change(false)}
+          >
+            <X size={15} /> Disconnect AI
+          </button>
+        )}
+      </Dialog>
+    </Context.Provider>
+  );
 }

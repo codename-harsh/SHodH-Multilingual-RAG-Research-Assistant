@@ -28,7 +28,12 @@ jobs:
         run: poetry run pytest
       - name: Frontend install
         working-directory: frontend
-        run: npm install
+        run: npm ci
+      - name: Browser search and lint
+        working-directory: frontend
+        run: |
+          npm test
+          npm run lint
       - name: Frontend build
         working-directory: frontend
         run: npm run build

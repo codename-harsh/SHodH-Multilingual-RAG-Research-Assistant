@@ -1,20 +1,23 @@
 "use client";
-
-import { Moon, Sun } from "lucide-react";
+import { Sun, Moon } from "lucide-react";
 import { useEffect, useState } from "react";
-
 export function ThemeToggle() {
-  const [dark, setDark] = useState(false);
+  const [dim, setDim] = useState(false);
+  useEffect(() => setDim(localStorage.getItem("shodh-theme") === "dark"), []);
   useEffect(() => {
-    const value = localStorage.getItem("shodh-theme") === "dark";
-    setDark(value);
-    document.documentElement.classList.toggle("dark", value);
-  }, []);
-  function toggle() {
-    const next = !dark;
-    setDark(next);
-    localStorage.setItem("shodh-theme", next ? "dark" : "light");
-    document.documentElement.classList.toggle("dark", next);
-  }
-  return <button onClick={toggle} aria-label="Toggle dark mode" className="rounded-md p-2 text-foreground/45 hover:bg-foreground/[.05]">{dark ? <Sun size={15}/> : <Moon size={15}/>}</button>;
+    document.documentElement.classList.toggle("dim", dim);
+  }, [dim]);
+  return (
+    <button
+      className="icon glass"
+      aria-label="Dim landscape"
+      aria-pressed={dim}
+      onClick={() => {
+        localStorage.setItem("shodh-theme", dim ? "light" : "dark");
+        setDim(!dim);
+      }}
+    >
+      {dim ? <Sun size={17} /> : <Moon size={17} />}
+    </button>
+  );
 }

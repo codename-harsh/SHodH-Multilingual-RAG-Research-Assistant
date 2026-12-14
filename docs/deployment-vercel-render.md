@@ -1,5 +1,7 @@
 # Public demo deployment: Vercel + Render
 
+For the free browser demo, deploy only the Next.js project with root directory `frontend`. Leave the API URL unset. Try the bundled PDF and open its citations. The instructions below are for optional hosted AI with paid infrastructure.
+
 Shodh runs as separate services. Vercel hosts the Next.js interface. Render hosts FastAPI, the Celery worker, PostgreSQL, and Redis-compatible Key Value. Qdrant Cloud stores vectors, and an S3-compatible bucket stores PDFs shared between the API and worker.
 
 This is a controlled demo deployment. `SHODH_API_KEY` is a shared access gate, not user accounts or tenant isolation. Do not upload private documents. A public multi-user launch still needs real authentication, per-user document ownership, rate limiting, and operational monitoring.
@@ -30,10 +32,10 @@ Open a pull request from `codex/shodh-audit` into `main` and merge it after CI p
 2. Set **Root Directory** to `frontend`; leave the Next.js framework preset and build command at their detected defaults.
 3. Add these Production environment variables:
 
-   - `NEXT_PUBLIC_API_URL`: temporary value `https://example.invalid` until Render creates the API URL.
+   - `NEXT_PUBLIC_API_URL`: leave unset until you have a stable HTTPS server.
    - `NEXT_PUBLIC_REQUIRE_API_KEY`: `true`.
 
-4. Deploy once and copy the assigned `*.vercel.app` production URL. This first frontend deploy will not be able to call the API yet.
+4. Deploy once and copy the assigned `*.vercel.app` production URL. Browser search works independently while the API is being configured.
 
 ## 4. Create external data services
 

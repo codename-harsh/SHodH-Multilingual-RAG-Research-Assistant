@@ -1,13 +1,150 @@
 "use client";
-
-import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { ArrowUpRight, FileText, Plus, Trash2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useWorkspace } from "@/components/auth-gate";
 import { Dialog } from "@/components/ui/dialog";
+import { removePaper, type Paper } from "@/lib/library";
+import { api } from "@/lib/api";
 
-type Doc = {id:string; filename:string; n_chunks:number; uploaded_at:string; status:string};
-export default function DocsPage(){const [docs,setDocs]=useState<Doc[]>([]);const [loading,setLoading]=useState(true);const [selected,setSelected]=useState<Doc|null>(null);const load=()=>api<Doc[]>("/documents").then(setDocs).catch(e=>toast.error(e.message)).finally(()=>setLoading(false));useEffect(()=>{load()},[]);async function remove(){if(!selected)return;try{await api(`/documents/${selected.id}`,{method:"DELETE"});setSelected(null);load();toast.success("Document removed")}catch(e){toast.error((e as Error).message)}}return <section className="py-8"><div className="mb-10"><div className="text-xs uppercase tracking-[.16em] text-foreground/40">Corpus</div><h1 className="mt-2 text-3xl font-semibold tracking-tight">Documents</h1><p className="mt-2 text-sm text-foreground/55">The indexed material available to your research workspace.</p></div>{loading?<div className="space-y-2"><Skeleton className="h-16"/><Skeleton className="h-16"/><Skeleton className="h-16"/></div>:docs.length===0?<Card className="p-10 text-center"><div className="text-sm font-medium">No documents yet</div><div className="mt-1 text-xs text-foreground/45">Upload your first PDF to build the corpus.</div></Card>:<div className="overflow-hidden rounded-xl border border-border"><div className="grid grid-cols-[1fr_100px_150px_80px] border-b border-border px-5 py-3 text-[11px] uppercase tracking-wider text-foreground/40"><span>Document</span><span>Chunks</span><span>Uploaded</span><span/></div>{docs.map(d=><div key={d.id} className="grid grid-cols-[1fr_100px_150px_80px] items-center px-5 py-4 text-sm"><div><div className="font-medium">{d.filename}</div><div className="mt-1 text-[11px] text-foreground/40">{d.id}</div></div><div>{d.n_chunks}</div><div className="text-foreground/55">{new Date(d.uploaded_at).toLocaleString()}</div><div><button className="rounded-md p-2 text-foreground/40 hover:bg-foreground/[.05] hover:text-foreground" onClick={()=>setSelected(d)}><Trash2 size={15}/></button></div></div>)}</div>}<Dialog open={Boolean(selected)} onClose={()=>setSelected(null)} title="Remove document"><p className="text-sm leading-6 text-foreground/60">This removes the document metadata and its indexed vectors. The action cannot be undone.</p><div className="mt-6 flex justify-end gap-2"><button className="h-9 rounded-md border border-border px-3 text-sm" onClick={()=>setSelected(null)}>Cancel</button><button className="h-9 rounded-md bg-foreground px-3 text-sm text-background" onClick={remove}>Remove</button></div></Dialog></section>}
+export default function Docs() {
+  const { docs, ai, refresh, loading, busy } = useWorkspace();
+  const [filter, setFilter] = useState("");
+  const [target, setTarget] = useState<Paper | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  useEffect(() => {
+    if (
+      !ai ||
+      !docs.some(
+        (d) =>
+          ["queued", "processing"].includes(d.status) &&
+          Date.now() - Date.parse(d.uploaded_at) < 300000,
+      )
+    )
+      return;
+    const timer = setTimeout(refresh, 3000);
+    return () => clearTimeout(timer);
+  }, [ai, docs, refresh]);
+  async function remove() {
+    if (!target) return;
+    setDeleting(true);
+    try {
+      if (ai) await api("/documents/" + target.id, { method: "DELETE" });
+      else await removePaper(target.id);
+      setTarget(null);
+      await refresh();
+      toast.success("Document removed");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setDeleting(false);
+    }
+  }
+  const filtered = docs.filter((d) =>
+    d.filename.toLowerCase().includes(filter.toLowerCase()),
+  );
+  return (
+    <section className="panel glass">
+      <header>
+        <h1>Library</h1>
+        <Link className="primary" href="/upload">
+          <Plus size={17} />
+          Add PDF
+        </Link>
+      </header>
+      <p className="muted">
+        {ai ? "Shared AI workspace" : "Stored in this browser"} · {docs.length}{" "}
+        documents
+      </p>
+      <div className="my-5 flex gap-3">
+        <input
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Find a document"
+          aria-label="Find a document"
+        />
+        <button
+          className="icon"
+          aria-label="Refresh"
+          onClick={() => void refresh()}
+        >
+          <RefreshCw size={16} />
+        </button>
+      </div>
+      {filtered.map((d) => {
+        const ready = d.status === "complete" && d.n_chunks > 0;
+        const status =
+          ["queued", "processing"].includes(d.status) &&
+          Date.now() - Date.parse(d.uploaded_at) > 300000
+            ? "Delayed · refresh to check"
+            : d.status;
+        const info = (
+          <>
+            <FileText size={19} />
+            <span className="min-w-0">
+              <b className="block truncate">{d.filename}</b>
+              <small>
+                {ready ? d.n_chunks + " passages" : status} ·{" "}
+                {new Date(d.uploaded_at).toLocaleDateString()}
+              </small>
+            </span>
+          </>
+        );
+        return (
+          <div key={d.id} className="row">
+            {ready ? (
+              <Link className="doc" href={"/chat?doc=" + d.id}>
+                {info}
+                <ArrowUpRight className="ml-auto" size={17} />
+              </Link>
+            ) : (
+              <div className="doc">{info}</div>
+            )}
+            <button
+              className="icon"
+              disabled={busy || d.status === "processing"}
+              aria-label={"Remove " + d.filename}
+              onClick={() => setTarget(d)}
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        );
+      })}
+      {!filtered.length && (
+        <div className="empty">
+          {loading
+            ? "Opening library…"
+            : filter
+              ? "No matching documents."
+              : "Your PDFs will appear here."}
+        </div>
+      )}
+      <Dialog
+        open={!!target}
+        onClose={() => setTarget(null)}
+        title="Remove document?"
+      >
+        <p className="muted break-words">
+          {target?.filename}{" "}
+          {ai
+            ? "will be removed from the shared index. Saved answers remain."
+            : "and its saved answers will be deleted from this browser."}
+        </p>
+        <div className="mt-6 flex justify-end gap-3">
+          <button className="chip" onClick={() => setTarget(null)}>
+            Cancel
+          </button>
+          <button
+            className="primary"
+            disabled={deleting}
+            onClick={() => void remove()}
+          >
+            Remove
+          </button>
+        </div>
+      </Dialog>
+    </section>
+  );
+}

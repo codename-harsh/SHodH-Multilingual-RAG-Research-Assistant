@@ -4,7 +4,14 @@
 
 Shodh is a production-minded research assistant for asking grounded questions over multilingual documents. It combines page-aware ingestion, multilingual dense embeddings, BM25 sparse retrieval, hybrid score fusion, local cross-encoder reranking, citation-constrained generation, and RAGAS evaluation.
 
-The project is intentionally built as a conventional software product rather than a demo-shaped AI wrapper. The backend, worker, vector store, relational store, frontend, and evaluation runner have explicit boundaries and testable interfaces.
+## Try the workspace
+
+Open **Try sample PDF** and select **Why are some lakes turquoise?** Click the page marker to read the source. History restores individual questions, answers and their saved evidence.
+
+- **Browser search** runs PDF.js and keyword search in the browser. The result is a selection of verbatim excerpts. Files and up to 60 recent answers are stored in IndexedDB for that origin and browser profile. Clearing site data removes them. Text PDFs up to 25 MB are supported. Scans need OCR first.
+- **AI answers** connects to the shared FastAPI workspace. Select the mode, enter the Shodh access key if configured and click **Connect to AI**. Select or upload a PDF in that workspace. Browser files are never sent automatically. The original file is discarded after ingestion, while extracted text, vectors and query logs persist. Queries are independent, without conversational memory.
+
+For a standalone Vercel demo use the `frontend` root with no provider secrets or API URL. Browser search and history work without Docker or a tunnel. For remote AI, configure a stable HTTPS `NEXT_PUBLIC_API_URL` and allow the exact site origin on FastAPI. Placeholder and temporary Quick Tunnel addresses are ignored. Rebuild after changing the URL.
 
 ## Architecture
 
@@ -45,7 +52,7 @@ flowchart LR
 | Chunking | LangChain recursive splitter + token counting |
 | Evaluation | RAGAS |
 | Frontend | Next.js 15, React 19, Tailwind, shadcn-style primitives |
-| Charts | Recharts |
+| Browser library | PDF.js and IndexedDB |
 | CI | GitHub Actions + GHCR |
 
 ## Local setup
@@ -64,7 +71,7 @@ Optional backend API-key gate:
 SHODH_API_KEY=your_local_key
 ```
 
-Set `NEXT_PUBLIC_REQUIRE_API_KEY=true` to show the key-entry gate in the UI. Keep `SHODH_API_KEY` only in the backend environment; users enter it in the UI and it is sent in the request header. Never put the secret itself in a `NEXT_PUBLIC_*` variable.
+The connection form validates access against the backend and keeps the key in session storage for the specific endpoint. Disconnect to clear it. `NEXT_PUBLIC_REQUIRE_API_KEY=true` makes the field mandatory in the form. The server independently enforces `SHODH_API_KEY`. Never put the secret in a `NEXT_PUBLIC_*` variable.
 
 Start the stack:
 
@@ -223,7 +230,7 @@ curl http://localhost:8000/health
 curl http://localhost:8000/ready
 ```
 
-Open `http://localhost:3000`. To enable the optional key gate, set `SHODH_API_KEY` and `NEXT_PUBLIC_REQUIRE_API_KEY=true` in `.env`, then rebuild the frontend. Provider keys are only needed to run ingestion and generation.
+Open `http://localhost:3000`. For AI mode set Cohere and Gemini credentials in the root `.env` and run `docker compose up -d backend worker`. The first AI request may take longer while models download. The model caches persist in Docker volumes.
 
 ### Public demo: Vercel + Render
 

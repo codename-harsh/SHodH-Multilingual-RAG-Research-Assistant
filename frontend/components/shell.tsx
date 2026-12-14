@@ -1,31 +1,100 @@
 "use client";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, MessageSquare, Upload, BarChart3, Search } from "lucide-react";
+import {
+  BookOpen,
+  History,
+  MessagesSquare,
+  ChevronDown,
+  HardDrive,
+  Cloud,
+  ChartNoAxesCombined,
+} from "lucide-react";
 import { Toaster } from "sonner";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { ThemeToggle } from "./theme-toggle";
+import { useWorkspace } from "./auth-gate";
 
-const links = [
-  ["/chat", "Ask", MessageSquare],
-  ["/upload", "Upload", Upload],
-  ["/docs", "Documents", FileText],
-  ["/eval", "Evaluation", BarChart3],
-] as const;
-
-export function Shell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+export function Mark() {
   return (
-    <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 hidden w-56 border-r border-border px-4 py-5 md:block">
-        <div className="flex items-center justify-between"><Link href="/" className="flex items-center gap-2 px-2 text-sm font-semibold tracking-tight"><span className="grid h-7 w-7 place-items-center rounded-md bg-foreground text-background">S</span> Shodh</Link><ThemeToggle /></div>
-        <nav className="mt-10 space-y-1">
-          {links.map(([href, label, Icon]) => <Link key={href} href={href} className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm ${pathname === href ? "bg-foreground/[.06] font-medium" : "text-foreground/60 hover:bg-foreground/[.04]"}`}><Icon size={16}/>{label}</Link>)}
+    <svg
+      width="35"
+      height="35"
+      viewBox="0 0 40 40"
+      fill="currentColor"
+      aria-hidden
+    >
+      {Array.from({ length: 12 }, (_, i) => (
+        <path
+          key={i}
+          transform={"rotate(" + 30 * i + " 20 20)"}
+          d="M18 2 Q25 7 21 17 L19 17 Q21 10 15 5Z"
+        />
+      ))}
+    </svg>
+  );
+}
+export function Shell({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  const { ai, settings, busy, error, refresh } = useWorkspace();
+  const links = [
+    ["/", "Ask", MessagesSquare],
+    ["/docs", "Library", BookOpen],
+    ["/history", "History", History],
+  ] as const;
+  return (
+    <div className="scene">
+      <div className="landscape" aria-hidden />
+      <div className="stars" aria-hidden />
+      <header className="mast">
+        <Link href="/" className="logo">
+          <Mark />
+          Shodh
+        </Link>
+        <nav className="glass">
+          {links.map(([url, label, Icon]) => (
+            <Link
+              key={url}
+              href={url}
+              aria-current={
+                path === url ||
+                (url === "/" && ["/chat", "/upload"].includes(path))
+                  ? "page"
+                  : undefined
+              }
+            >
+              <Icon size={16} />
+              {label}
+            </Link>
+          ))}
         </nav>
-        <div className="absolute bottom-5 left-6 right-6 text-[11px] leading-5 text-foreground/40">Multilingual retrieval<br/>with evidence, not vibes.</div>
-      </aside>
-      <main className="md:pl-56"><div className="mx-auto min-h-screen max-w-6xl px-5 py-6 md:px-10 md:py-8">{children}<footer className="mt-16 border-t border-border py-5 text-[11px] text-foreground/35">Built with Shodh · Evidence over decoration.</footer></div></main>
-      <Toaster position="bottom-right" />
+        <div className="flex items-center gap-2 justify-end">
+          <button className="chip glass" onClick={settings} disabled={busy}>
+            {ai ? <Cloud size={16} /> : <HardDrive size={16} />}
+            {ai ? "AI answers" : "Browser search"}
+            <ChevronDown size={14} />
+          </button>
+          <ThemeToggle />
+        </div>
+      </header>
+      {error && (
+        <div
+          className="warning glass mx-auto my-2 p-3 text-center"
+          role="alert"
+        >
+          {error} <button onClick={settings}>Settings</button> ·{" "}
+          <button onClick={() => void refresh()}>Retry</button>
+        </div>
+      )}
+      <main>{children}</main>
+      <footer>
+        <span>
+          SHODH <i /> MULTILINGUAL RESEARCH
+        </span>
+        <Link href="/eval">
+          <ChartNoAxesCombined size={14} /> Evaluation
+        </Link>
+      </footer>
+      <Toaster theme="dark" position="bottom-center" richColors />
     </div>
   );
 }

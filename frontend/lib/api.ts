@@ -1,32 +1,75 @@
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
-
-function requestHeaders(initial?: HeadersInit): Headers {
-  const result = new Headers(initial);
-  const key = typeof window !== "undefined" ? localStorage.getItem("shodh-api-key") : null;
-  if (key && !result.has("X-API-Key")) result.set("X-API-Key", key);
-  return result;
+const configured = (process.env.NEXT_PUBLIC_API_URL || "")
+  .trim()
+  .replace(/\/+$/, "");
+export function endpoint() {
+  const local = ["localhost", "127.0.0.1"].includes(location.hostname);
+  if (local && !configured) return "http://localhost:8000";
+  try {
+    const url = new URL(configured);
+    if (
+      url.hostname.endsWith(".invalid") ||
+      url.hostname.endsWith(".trycloudflare.com")
+    )
+      return "";
+    if (
+      url.protocol === "https:" ||
+      (local && ["localhost", "127.0.0.1"].includes(url.hostname))
+    )
+      return configured;
+  } catch {
+    /* Static deployments can run without FastAPI. */
+  }
+  return "";
 }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: requestHeaders(init.headers),
-  });
-  if (!response.ok) {
-    const body = await response.text();
-    let message = body;
-    try {
-      const parsed = JSON.parse(body) as {detail?: unknown};
-      if (typeof parsed.detail === "string") message = parsed.detail;
-    } catch {
-      // Keep non-JSON response bodies readable as-is.
-    }
-    throw new Error(message || `Request failed (${response.status})`);
+export const keyName = () => "shodh:key:" + endpoint();
+export async function api<T>(
+  path: string,
+  init: RequestInit = {},
+  key = sessionStorage.getItem(keyName()),
+): Promise<T> {
+  if (!endpoint())
+    throw new Error(
+      "No AI server is configured on this site. Use browser search.",
+    );
+  const headers = new Headers(init.headers);
+  if (key) headers.set("X-API-Key", key);
+  let response: Response;
+  try {
+    response = await fetch(endpoint() + path, {
+      ...init,
+      headers,
+      cache: "no-store",
+      redirect: "error",
+      signal:
+        init.signal ??
+        AbortSignal.timeout(
+          path === "/evaluate"
+            ? 920000
+            : path === "/query"
+              ? 180000
+              : path === "/ingest"
+                ? 120000
+                : 15000,
+        ),
+    });
+  } catch {
+    throw new Error(
+      "Cannot reach the AI server. Check the connection or switch to browser search.",
+    );
+  }
+  if (response.status === 401) {
+    if (key === sessionStorage.getItem(keyName()))
+      sessionStorage.removeItem(keyName());
+    throw new Error("Enter a valid Shodh access key to connect.");
   }
   if (response.status === 204) return undefined as T;
-  return response.json();
-}
-
-export function uploadUrl() {
-  return `${API_URL}/ingest`;
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data)
+    throw new Error(
+      typeof data?.detail === "string"
+        ? data.detail
+        : "Request failed (" + response.status + "). Please retry.",
+    );
+  return data;
 }
