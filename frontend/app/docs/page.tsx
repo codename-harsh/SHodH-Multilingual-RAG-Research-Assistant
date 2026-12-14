@@ -42,7 +42,9 @@ export default function Docs() {
     }
   }
   const filtered = docs.filter((d) =>
-    d.filename.toLowerCase().includes(filter.toLowerCase()),
+    ((d.project || "") + " " + d.filename)
+      .toLowerCase()
+      .includes(filter.toLowerCase()),
   );
   return (
     <section className="panel glass">
@@ -50,7 +52,7 @@ export default function Docs() {
         <h1>Library</h1>
         <Link className="primary" href="/upload">
           <Plus size={17} />
-          Add PDF
+          Add file
         </Link>
       </header>
       <p className="muted">
@@ -61,7 +63,7 @@ export default function Docs() {
         <input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder="Find a document"
+          placeholder="Find a document or project"
           aria-label="Find a document"
         />
         <button
@@ -85,6 +87,7 @@ export default function Docs() {
             <span className="min-w-0">
               <b className="block truncate">{d.filename}</b>
               <small>
+                {d.project && d.project + " · "}
                 {ready ? d.n_chunks + " passages" : status} ·{" "}
                 {new Date(d.uploaded_at).toLocaleDateString()}
               </small>
@@ -118,7 +121,7 @@ export default function Docs() {
             ? "Opening library…"
             : filter
               ? "No matching documents."
-              : "Your PDFs will appear here."}
+              : "Your documents will appear here."}
         </div>
       )}
       <Dialog
@@ -130,7 +133,7 @@ export default function Docs() {
           {target?.filename}{" "}
           {ai
             ? "will be removed from the shared index. Saved answers remain."
-            : "and its saved answers will be deleted from this browser."}
+            : "and its saved notes and answers will be deleted from this browser."}
         </p>
         <div className="mt-6 flex justify-end gap-3">
           <button className="chip" onClick={() => setTarget(null)}>

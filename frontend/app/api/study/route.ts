@@ -1,0 +1,202 @@
+import { ipAddress } from "@vercel/functions";
+import { jobs, prompt, ground, rank, type Job } from "@/lib/research";
+
+export const maxDuration = 60;
+const counters = new Map<string, { until: number; count: number }>();
+function limit(key: string, max: number) {
+  const now = Date.now();
+  if (counters.size > 2000)
+    for (const [id, state] of counters)
+      if (state.until < now) counters.delete(id);
+  const entry = counters.get(key);
+  if (!entry || entry.until < now) {
+    counters.set(key, { until: now + 60000, count: 1 });
+    return false;
+  }
+  return ++entry.count > max;
+}
+const key = () => process.env.ANVYRITH_GEMINI_API_KEY?.trim();
+function reply(body: unknown, status = 200) {
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+export function GET() {
+  return reply({
+    enabled: Boolean(key()),
+    model: process.env.ANVYRITH_MODEL || "gemini-3.1-flash-lite",
+  });
+}
+class Upstream extends Error {
+  status = 502;
+}
+async function gemini(path: string, body: unknown, timeout: number) {
+  const r = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/" + path,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": key()! },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeout),
+      cache: "no-store",
+    },
+  );
+  if (!r.ok) {
+    const e = new Upstream();
+    e.status = r.status;
+    throw e;
+  }
+  return r.json();
+}
+type Source = { text: string; doc: number };
+export async function POST(req: Request) {
+  const fail = (detail: string, code = 400) => reply({ detail }, code);
+  const origin = req.headers.get("origin");
+  if (
+    !origin ||
+    !URL.canParse(origin) ||
+    req.headers.get("host") !== new URL(origin).host ||
+    !req.headers.get("content-type")?.startsWith("application/json")
+  )
+    return fail("Open the app to run AI.", 403);
+  if (!key())
+    return fail("Cloud AI is not configured. Switch to browser search.", 503);
+  if (limit("all", 45) || limit("ip:" + (ipAddress(req) || "local"), 12))
+    return fail("Please wait a minute before asking again.", 429);
+  if (Number(req.headers.get("content-length")) > 1800000)
+    return fail("Request too large.", 413);
+  let body;
+  try {
+    const raw = await req.text();
+    if (raw.length > 1800000) return fail("Choose a smaller page.", 413);
+    body = JSON.parse(raw);
+  } catch {
+    return fail("Invalid request.");
+  }
+  const { sources, question, job, prior = "", image = "" } = body || {};
+  if (
+    typeof job !== "string" ||
+    !Object.hasOwn(jobs, job) ||
+    !Array.isArray(sources) ||
+    !sources.length ||
+    sources.length > 32 ||
+    sources.some(
+      (s) =>
+        !s ||
+        typeof s.text !== "string" ||
+        !s.text.trim() ||
+        s.text.length > 1250 ||
+        !Number.isInteger(s.doc) ||
+        s.doc < 0 ||
+        s.doc > 3,
+    ) ||
+    typeof question !== "string" ||
+    !question.trim() ||
+    question.length > 4000 ||
+    typeof prior !== "string" ||
+    prior.length > 5500 ||
+    typeof image !== "string" ||
+    image.length > 1650000 ||
+    (job === "visual" ? !/^\/9j\/[A-Za-z0-9+/=]+$/.test(image) : !!image)
+  )
+    return fail("Check document, question or page size.");
+  const model = process.env.ANVYRITH_MODEL || "gemini-3.1-flash-lite";
+  const items: Source[] = sources;
+  let ids = items.map((_, i) => i),
+    method = "document excerpts";
+  try {
+    if (["chat", "verify", "viva"].includes(job) && items.length > 1) {
+      const embedding =
+        "models/" +
+        (process.env.ANVYRITH_EMBED_MODEL || "gemini-embedding-001");
+      try {
+        const { embeddings } = await gemini(
+          embedding.slice(7) + ":batchEmbedContents",
+          {
+            requests: [question, ...items.map((s) => s.text)].map(
+              (text, i) => ({
+                model: embedding,
+                content: { parts: [{ text }] },
+                taskType: i ? "RETRIEVAL_DOCUMENT" : "RETRIEVAL_QUERY",
+                outputDimensionality: 256,
+              }),
+            ),
+          },
+          8500,
+        );
+        const [q, ...v] = embeddings.map((x: { values: number[] }) => x.values);
+        if (v.length === items.length && q.length) {
+          ids = rank(
+            q,
+            v,
+            items.map((s) => String(s.doc)),
+            10,
+          );
+          method = "semantic ranking";
+        }
+      } catch {
+        method = "text selection";
+      }
+    }
+    const parts: (
+      { text: string } | { inlineData: { mimeType: string; data: string } }
+    )[] = [
+      {
+        text: JSON.stringify({
+          question,
+          prior,
+          evidence: ids.map((i) => ({
+            ref: "S" + (i + 1),
+            document: items[i].doc + 1,
+            passage: items[i].text,
+          })),
+        }),
+      },
+    ];
+    if (image)
+      parts.push({ inlineData: { mimeType: "image/jpeg", data: image } });
+    const result = await gemini(
+      model + ":generateContent",
+      {
+        systemInstruction: { parts: [{ text: prompt(job as Job) }] },
+        contents: [{ role: "user", parts }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 1800 },
+      },
+      36000,
+    );
+    const candidate = result.candidates?.[0];
+    const output =
+      candidate?.content?.parts
+        ?.filter((p: { thought?: boolean }) => !p.thought)
+        .map((p: { text?: string }) => p.text)
+        .join("") || "";
+    const { text, refs } = ground(
+      output,
+      ids.map((i) => i + 1),
+    );
+    if (!text || candidate?.finishReason === "MAX_TOKENS")
+      return fail(
+        "No complete response. Narrow the question or select fewer documents.",
+        422,
+      );
+    if (!refs.length && job !== "viva")
+      return fail(
+        "No verifiable source was returned. Try a question tied to a specific passage.",
+        422,
+      );
+    return reply({ answer: text, refs, model, method });
+  } catch (error) {
+    if (error instanceof Upstream && error.status === 429)
+      return fail(
+        "AI quota reached. Try later or use the on-device tools.",
+        429,
+      );
+    if (error instanceof Error && error.name === "TimeoutError")
+      return fail("The model took too long. Retry with fewer sources.", 504);
+    return fail(
+      "AI provider unavailable. Browser tools are still available.",
+      503,
+    );
+  }
+}

@@ -61,7 +61,7 @@ export async function api<T>(
   if (response.status === 401) {
     if (key === sessionStorage.getItem(keyName()))
       sessionStorage.removeItem(keyName());
-    throw new Error("Enter a valid Shodh access key to connect.");
+    throw new Error("Enter a valid ANVYRITH access key to connect.");
   }
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);

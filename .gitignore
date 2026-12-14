@@ -24,6 +24,7 @@ out/
 
 # Runtime
 *.log
+frontend/public/ocr/
 coverage.xml
 htmlcov/
 

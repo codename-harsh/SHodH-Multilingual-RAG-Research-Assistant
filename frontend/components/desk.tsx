@@ -1,4 +1,9 @@
 "use client";
+import dynamic from "next/dynamic";
+const Studio = dynamic(() => import("./studio"), {
+  ssr: false,
+  loading: () => <div className="empty">Opening studio…</div>,
+});
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -38,7 +43,15 @@ const prompts = [
   "How do you measure clarity?",
 ];
 
-function Answer({ entry, ai }: { entry: Entry; ai: boolean }) {
+export function Answer({
+  entry,
+  ai,
+  jump,
+}: {
+  entry: Entry;
+  ai: boolean;
+  jump?: (c: NonNullable<Entry["citations"]>[number]) => void;
+}) {
   const [copied, setCopied] = useState(false);
   const citations = entry.citations ?? [];
   return (
@@ -65,10 +78,26 @@ function Answer({ entry, ai }: { entry: Entry; ai: boolean }) {
       </div>
       <p dir="auto" className="whitespace-pre-wrap leading-7">
         {entry.answer
-          .split(/(\[\s*page\s+\d+\s*,\s*chunk\s+[^\]]+\]|\*\*[^*]+\*\*)/gi)
+          .split(
+            /(\[S\d+\]|\[\s*page\s+\d+\s*,\s*chunk\s+[^\]]+\]|\*\*[^*]+\*\*)/gi,
+          )
           .map((part, i) => {
             if (part.startsWith("**"))
               return <strong key={i}>{part.slice(2, -2)}</strong>;
+            const marker = part.match(/^\[S(\d+)\]$/);
+            if (marker && jump) {
+              const c = citations[Number(marker[1]) - 1];
+              return c ? (
+                <button
+                  className="cite"
+                  key={i}
+                  onClick={() => jump(c)}
+                  title={c.filename}
+                >
+                  S{marker[1]} · p. {c.page}
+                </button>
+              ) : null;
+            }
             const m = part.match(
               /^\[\s*page\s+(\d+)\s*,\s*chunk\s+([^\]]+)\]/i,
             );
@@ -87,6 +116,7 @@ function Answer({ entry, ai }: { entry: Entry; ai: boolean }) {
                     entry.id + "-" + j,
                   ) as HTMLDetailsElement;
                   el.open = true;
+                  jump?.(citations[j]);
                   el.scrollIntoView({ block: "nearest" });
                   el.querySelector("summary")?.focus();
                 }}
@@ -105,12 +135,17 @@ function Answer({ entry, ai }: { entry: Entry; ai: boolean }) {
         <details id={entry.id + "-" + i} key={i}>
           <summary>
             <FileText size={15} />
-            Page {c.page}
+            <span className="truncate">{c.filename}</span> Page {c.page}
             <span>{c.chunk_id}</span>
             <ChevronDown size={15} className="ml-auto" />
           </summary>
           <p dir="auto" className="px-4 pb-4 text-sm leading-6 text-blue-100">
             {c.text_snippet}
+            {jump && (
+              <button className="chip mt-3" onClick={() => jump(c)}>
+                View passage
+              </button>
+            )}
           </p>
         </details>
       ))}
@@ -129,7 +164,8 @@ export function Desk() {
   const [problem, setProblem] = useState("");
   const [picker, setPicker] = useState(false);
   const [drag, setDrag] = useState(false);
-  const [preview, setPreview] = useState("");
+  const [address, setAddress] = useState("");
+  const [urlOpen, setUrlOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const last = useRef<HTMLDivElement>(null);
@@ -143,7 +179,8 @@ export function Desk() {
     const params = new URLSearchParams(location.search);
     const id = params.get("doc");
     const log = params.get("entry");
-    if (id && docs.some((d) => d.id === id && d.status === "complete")) setDoc(id);
+    if (id && docs.some((d) => d.id === id && d.status === "complete"))
+      setDoc(id);
     let cancelled = false;
     if (log && !turns.length)
       (ai ? api<Entry[]>("/query_logs?limit=100") : localLogs())
@@ -162,24 +199,6 @@ export function Desk() {
       cancelled = true;
     };
   }, [loading, ai, docs, turns.length]);
-  useEffect(() => {
-    if (ai || !doc) return;
-    let url = "",
-      cancelled = false;
-    readPaper(doc)
-      .then((p) => {
-        if (p && !cancelled) {
-          url = URL.createObjectURL(p.file);
-          setPreview(url);
-        }
-      })
-      .catch(() => setPreview(""));
-    return () => {
-      cancelled = true;
-      if (url) URL.revokeObjectURL(url);
-      setPreview("");
-    };
-  }, [ai, doc]);
   useEffect(() => {
     if (turns.length) last.current?.scrollIntoView({ block: "start" });
   }, [turns.length]);
@@ -203,16 +222,26 @@ export function Desk() {
     try {
       if (!file) {
         setProgress("Opening sample…");
-        const r = await fetch("/alpine-lakes.pdf");
-        if (!r.ok)
-          throw new Error(
-            "Sample could not load. Retry or select your own PDF.",
-          );
-        file = new File([await r.blob()], sample, { type: "application/pdf" });
+        for (const timeout of [9000, 20000]) {
+          try {
+            const r = await fetch("/alpine-lakes.pdf?v=2", {
+              signal: AbortSignal.timeout(timeout),
+            });
+            if (!r.ok) throw Error();
+            const blob = await r.blob();
+            if ((await blob.slice(0, 5).text()) !== "%PDF-") throw Error();
+            file = new File([blob], sample, { type: "application/pdf" });
+            break;
+          } catch {
+            setProgress("Retrying sample download…");
+          }
+        }
+        if (!file)
+          throw new Error("Sample could not load. Retry or select your own file.");
       }
       if (file.size > 25 * 1024 * 1024)
-        throw new Error("Choose a PDF up to 25 MB.");
-      if ((await file.slice(0, 5).text()) !== "%PDF-")
+        throw new Error("Choose a file up to 25 MB.");
+      if (ai && (await file.slice(0, 5).text()) !== "%PDF-")
         throw new Error("Please choose a valid PDF.");
       setProgress("Opening " + file.name + "…");
       let id = "";
@@ -309,7 +338,40 @@ export function Desk() {
     }
   }
 
+  async function openURL() {
+    setBusy(true);
+    setProgress("Reading link…");
+    setProblem("");
+    try {
+      const file = await (await import("@/lib/imports")).fromURL(address);
+      setUrlOpen(false);
+      setAddress("");
+      await upload(file);
+    } catch (e) {
+      setProblem(
+        e instanceof TypeError
+          ? "This link blocks browser access or is invalid. Download and upload the file."
+          : (e as Error).message,
+      );
+    } finally {
+      setBusy(false);
+      setProgress("");
+    }
+  }
   const active = turns.length > 0;
+  if (!ai && selected)
+    return (
+      <Studio
+        key={selected.id}
+        paper={selected}
+        initial={turns}
+        start={question}
+        exit={() => {
+          setQ("");
+          select("");
+        }}
+      />
+    );
   return (
     <section
       className={active ? "desk reading" : "desk"}
@@ -330,7 +392,7 @@ export function Desk() {
         ref={input}
         hidden
         type="file"
-        aria-label="Choose PDF"
+        aria-label="Choose document"
         accept=".pdf,application/pdf"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -338,7 +400,7 @@ export function Desk() {
           if (f) void upload(f);
         }}
       />
-      {drag && <div className="drop">Drop a PDF to start</div>}
+      {drag && <div className="drop">Drop a document to start</div>}
       {active ? (
         <div className="thread glass">
           <div className="flex items-center justify-between gap-3">
@@ -366,7 +428,7 @@ export function Desk() {
       ) : (
         <div className="intro">
           <div className="eyebrow">
-            <span /> DOCUMENT RESEARCH <span />
+            <span /> MULTILINGUAL RESEARCH <span />
           </div>
           <h1>
             {uploading && !doc ? (
@@ -382,7 +444,7 @@ export function Desk() {
           <p>
             {ai
               ? "Ask in your language and trace every answer back to the page."
-              : "Find exact passages in your PDFs, with page citations."}
+              : "Explore sources, create revision charts and write with evidence."}
           </p>
         </div>
       )}
@@ -436,7 +498,7 @@ export function Desk() {
               className="chip attach"
               onClick={() => input.current?.click()}
             >
-              <Paperclip size={16} /> Upload PDF
+              <Paperclip size={16} /> {ai ? "Upload PDF" : "Upload file"}
             </button>
           )}
           {selected ? (
@@ -461,7 +523,7 @@ export function Desk() {
           )}
           <button
             type="submit"
-            aria-label={selected ? "Send question" : "Select a PDF to ask"}
+            aria-label={selected ? "Send question" : "Select a document to ask"}
             className="send ml-auto"
             disabled={busy}
           >
@@ -487,12 +549,45 @@ export function Desk() {
             Try sample PDF
             <ArrowUpRight />
           </button>
-          <button onClick={settings}>
-            {ai ? <Languages /> : <Sparkles />}
-            {ai ? "Research mode" : "AI answers"}
-            <ArrowUpRight />
-          </button>
+          {!ai ? (
+            <button onClick={() => setUrlOpen(!urlOpen)}>
+              <ArrowUpRight />
+              Import URL
+            </button>
+          ) : (
+            <button onClick={settings}>
+              <Languages />
+              Research mode
+            </button>
+          )}
         </div>
+      )}
+      {!ai && !busy && (
+        <>
+          <small className="format-line">
+            PDF · DOCX · PPTX · TXT · CSV &nbsp; / &nbsp; Up to 25 MB
+          </small>
+          {urlOpen && (
+            <form
+              className="linkbox glass"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void openURL();
+              }}
+            >
+              <input
+                type="url"
+                required
+                autoFocus
+                aria-label="Public HTTPS link"
+                placeholder="Public HTTPS link"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+              />
+              <button className="primary">Import</button>
+            </form>
+          )}
+        </>
       )}
       {selected && !active && !busy && (
         <div className="suggest">
@@ -515,11 +610,6 @@ export function Desk() {
           ))}
         </div>
       )}
-      {preview && (
-        <a className="openpdf" target="_blank" rel="noopener" href={preview}>
-          Open original PDF <ArrowUpRight size={13} />
-        </a>
-      )}
       <Dialog
         open={picker}
         onClose={() => setPicker(false)}
@@ -533,7 +623,7 @@ export function Desk() {
           }}
         >
           <Paperclip size={16} />
-          Upload PDF
+          {ai ? "Upload PDF" : "Upload file"}
         </button>
         <button className="chip ml-2" onClick={() => void upload()}>
           Try sample
@@ -549,8 +639,7 @@ export function Desk() {
         </div>
         {!available.length && (
           <p className="muted mt-4 text-sm">
-            Choose a text PDF up to 25 MB or explore the Alpine Lakes field
-            guide.
+            Choose a file up to 25 MB or explore the Alpine Lakes field guide.
           </p>
         )}
       </Dialog>

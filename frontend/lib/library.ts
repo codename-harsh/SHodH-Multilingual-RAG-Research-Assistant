@@ -1,14 +1,26 @@
 import { createStore, get, set, del, values, update } from "idb-keyval";
 
-export type Passage = { page: number; chunk_id: string; text_snippet: string };
+export type Passage = {
+  filename?: string;
+  doc_id?: string;
+  page: number;
+  chunk_id: string;
+  text_snippet: string;
+};
 export type Paper = {
   id: string;
   filename: string;
+  project?: string;
   status: string;
   n_chunks: number;
   uploaded_at: string;
 };
-export type LocalPaper = Paper & { passages: Passage[]; file: Blob };
+export type LocalPaper = Paper & {
+  passages: Passage[];
+  file: Blob;
+  scans?: number;
+  pages?: number;
+};
 export type Entry = {
   id: string;
   question: string;
@@ -21,15 +33,20 @@ export type Entry = {
 const papers = () => createStore("shodh-papers", "pdf");
 export const readPaper = (id: string) => get<LocalPaper>(id, papers());
 export const localDocs = async () =>
-  (await values<LocalPaper>(papers()))
-    .map(({ id, filename, status, n_chunks, uploaded_at }) => ({
-      id,
-      filename,
-      status,
-      n_chunks,
-      uploaded_at,
-    }))
-    .sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
+  (
+    await Promise.all(
+      (await values<LocalPaper>(papers())).map(
+        async ({ id, filename, status, n_chunks, uploaded_at }) => ({
+          project: (await get<{ project: string }>("anvyrith:" + id))?.project,
+          id,
+          filename,
+          status,
+          n_chunks,
+          uploaded_at,
+        }),
+      ),
+    )
+  ).sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
 export const localLogs = async () =>
   (await get<Entry[]>("shodh-history")) ?? [];
 export const logEntry = (entry: Entry) =>
@@ -38,74 +55,46 @@ export const logEntry = (entry: Entry) =>
   );
 export async function removePaper(id: string) {
   await del(id, papers());
+  await del("anvyrith:" + id);
   await update<Entry[]>("shodh-history", (old) =>
-    (old ?? []).filter((entry) => entry.doc_id !== id),
+    (old ?? []).filter(
+      (entry) =>
+        entry.doc_id !== id && !entry.citations?.some((c) => c.doc_id === id),
+    ),
   );
 }
 
-export async function indexPDF(
-  file: File,
-  progress: (message: string) => void,
-) {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    "pdfjs-dist/build/pdf.worker.min.mjs",
-    import.meta.url,
-  ).toString();
+export async function indexPDF(file: File, progress: (s: string) => void) {
+  if (!file.size || file.size > 25 * 1024 * 1024)
+    throw Error("Choose a non-empty file up to 25 MB.");
   const bytes = await file.arrayBuffer();
-  const hash = await crypto.subtle.digest("SHA-256", bytes);
-  const id = Array.from(new Uint8Array(hash), (n) =>
-    n.toString(16).padStart(2, "0"),
+  const id = Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    (n) => n.toString(16).padStart(2, "0"),
   ).join("");
   if (await readPaper(id)) return id;
-  const task = pdfjs.getDocument({ data: bytes, isEvalSupported: false });
-  const passages: Passage[] = [];
-  try {
-    const pdf = await task.promise;
-    for (let page = 1; page <= pdf.numPages; page++) {
-      progress("Reading page " + page + " of " + pdf.numPages);
-      const p = await pdf.getPage(page);
-      const content = await p.getTextContent();
-      const text = content.items
-        .map((item) => ("str" in item ? item.str : ""))
-        .join(" ")
-        .replace(/\s+/g, " ")
-        .trim();
-      let start = 0;
-      let index = 0;
-      while (start < text.length) {
-        let end = Math.min(text.length, start + 950);
-        if (end < text.length) {
-          const stop = text.lastIndexOf(". ", end - 1);
-          if (stop > start + 480) end = stop + 1;
-        }
-        passages.push({
-          page,
-          chunk_id: "p" + page + "-c" + index++,
-          text_snippet: text.slice(start, end).trim(),
-        });
-        if (end === text.length) break;
-        start = end - 90;
-      }
-      p.cleanup();
-    }
-  } finally {
-    await task.destroy();
-  }
-  if (!passages.length)
-    throw new Error(
-      "No selectable text found. Run OCR on scanned pages first.",
-    );
+  const { parsePDF, fromText, office } = await import("./imports");
+  const ext = file.name.split(".").pop()?.toLowerCase();
+  let data: { passages: Passage[]; scans?: number; pages?: number };
+  if (ext === "pdf" && (await file.slice(0, 5).text()) === "%PDF-")
+    data = await parsePDF(bytes, progress);
+  else if (ext === "docx" || ext === "pptx")
+    data = { passages: await office(bytes, ext === "pptx") };
+  else if (ext === "txt" || ext === "csv")
+    data = { passages: fromText(await file.text()) };
+  else throw Error("Choose a PDF, DOCX, PPTX, TXT or CSV document.");
+  if (!data.passages.length)
+    throw Error("No readable text found. Try a clearer scan.");
   await set(
     id,
     {
+      ...data,
       id,
       filename: file.name,
       file,
-      passages,
-      n_chunks: passages.length,
-      status: "complete",
+      n_chunks: data.passages.length,
       uploaded_at: new Date().toISOString(),
+      status: "complete",
     },
     papers(),
   );

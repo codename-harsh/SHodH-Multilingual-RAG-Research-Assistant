@@ -1,0 +1,1058 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import { get, set } from "idb-keyval";
+import {
+  ArrowUp,
+  ArrowLeft,
+  Mic,
+  Volume2,
+  FileText,
+  ChevronRight,
+  PanelLeft,
+  BookOpen,
+  Network,
+  StickyNote,
+  Layers,
+  MessagesSquare,
+  Check,
+  Download,
+  X,
+  Sparkles,
+  Search,
+  Box,
+  GitCompare,
+  Table2,
+  LoaderCircle,
+  ClipboardPlus,
+  FolderOpen,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useWorkspace } from "./auth-gate";
+import { Answer } from "./desk";
+import {
+  readPaper,
+  logEntry,
+  type Paper,
+  type LocalPaper,
+  type Passage,
+  type Entry,
+} from "@/lib/library";
+import { Reader, type Clip } from "./reader";
+import {
+  shortlist,
+  excerpt,
+  spread,
+  type Job,
+  type Evidence,
+  stages,
+} from "@/lib/research";
+import { search } from "@/lib/search";
+import { download } from "@/lib/outputs";
+import { Revision, MapView, Compare, Numbers } from "./study-tools";
+import { Dialog } from "./ui/dialog";
+
+const choices = [
+  ["chat", "Chat", MessagesSquare],
+  ["summary", "Summary", FileText],
+  ["revision", "Revision chart", Layers],
+  ["notes", "Notes", StickyNote],
+  ["map", "Concept map", Network],
+  ["research", "Research", Sparkles],
+  ["diff", "Versions", GitCompare],
+  ["stats", "Statistics", Table2],
+  ["export", "Export", Download],
+] as const;
+type Tab = (typeof choices)[number][0];
+const tools: [Job, string][] = [
+  ["gaps", "Research gaps & blind spots"],
+  ["compare", "Compare claims & contradictions"],
+  ["verify", "Verify a claim"],
+  ["hypothesis", "Hypotheses & controls"],
+  ["review", "Literature review"],
+  ["proposal", "Proposal & roadmap"],
+  ["report", "Research report"],
+  ["slides", "Presentation outline"],
+  ["viva", "Viva practice"],
+];
+type Book = {
+  notes: string;
+  clips: Clip[];
+  done: string[];
+  project: string;
+  others: string[];
+};
+const empty: Book = { notes: "", clips: [], done: [], project: "", others: [] };
+type Props = {
+  paper: Paper;
+  initial: Entry[];
+  start: string;
+  exit: () => void;
+};
+type Recognition = {
+  start: () => void;
+  onresult: (event: { results: { transcript: string }[][] }) => void;
+  onerror: () => void;
+  onend: () => void;
+  lang: string;
+};
+function speechAPI() {
+  const w = window as typeof window & {
+    SpeechRecognition?: new () => Recognition;
+    webkitSpeechRecognition?: new () => Recognition;
+  };
+  return w.SpeechRecognition || w.webkitSpeechRecognition;
+}
+function formatEntry(e: Entry) {
+  return [
+    e.question,
+    e.answer,
+    ...(e.citations || []).map(
+      (c, i) =>
+        "[S" +
+        (i + 1) +
+        "] " +
+        (c.filename || "Source") +
+        " · p. " +
+        c.page +
+        " · " +
+        c.chunk_id +
+        "\n" +
+        c.text_snippet,
+    ),
+  ].join("\n\n");
+}
+export default function Studio({ paper, initial, start, exit }: Props) {
+  const { docs, busy, setBusy, refresh } = useWorkspace();
+  const [source, setSource] = useState<LocalPaper>(),
+    [error, setError] = useState(""),
+    [status, setStatus] = useState("");
+  const [tab, setTab] = useState<Tab>("chat"),
+    [compact, collapse] = useState(false),
+    [showReader, show] = useState(false);
+  const [page, setPage] = useState(1),
+    [focus, focusOn] = useState("");
+  const [book, update] = useState<Book>(empty),
+    [saved, setSaved] = useState(""),
+    [drawer, toggle] = useState(false);
+  const [turns, setTurns] = useState(initial),
+    [question, ask] = useState(start),
+    [cloud, enable] = useState(false),
+    [mode, setMode] = useState(false);
+  const [task, setTask] = useState<Job | "team">("chat"),
+    [include, setInclude] = useState(false);
+  const [listening, listen] = useState(false),
+    [talking, talk] = useState(false);
+  const [lang, setLang] = useState("en-IN"),
+    [exportType, exportAs] = useState("notes");
+  const [otherSource, openOther] = useState<LocalPaper>();
+  const scroll = useRef<HTMLDivElement>(null);
+  const docRef = useRef(paper.id);
+  const ids = book.others.filter((id) => docs.some((d) => d.id === id));
+  const current = otherSource || source;
+  const active = turns.at(-1);
+  function change(patch: Partial<Book>) {
+    const next = { ...book, ...patch };
+    update(next);
+    setSaved("Saving…");
+    set("anvyrith:" + paper.id, next)
+      .then(() => setSaved("Saved on device"))
+      .catch(() => setSaved("Not saved · export a copy"));
+  }
+  useEffect(() => {
+    let stop = false;
+    Promise.all([readPaper(paper.id), get<Book>("anvyrith:" + paper.id)])
+      .then(([p, b]) => {
+        if (stop) return;
+        if (!p) throw Error("Document removed from this browser.");
+        update(b || empty);
+        setSource(p);
+        setPage(p.passages[0].page);
+      })
+      .catch((e) => setError(e.message));
+    fetch("/api/study", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    })
+      .then((r) => r.json())
+      .then((x) => {
+        if (!stop) {
+          enable(x.enabled);
+          setMode(
+            x.enabled && localStorage.getItem("anvyrith-mode") !== "local",
+          );
+        }
+      })
+      .catch(() => enable(false));
+    return () => {
+      stop = true;
+      window.speechSynthesis?.cancel();
+    };
+  }, [paper.id]);
+  useEffect(() => {
+    if (initial.length) setTurns(initial);
+  }, [initial]);
+  useEffect(() => {
+    if (tab === "chat" && turns.length)
+      scroll.current
+        ?.querySelectorAll("article")
+        .item(turns.length - 1)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [turns, tab]);
+  function select(t: Tab) {
+    setTab(t);
+    show(false);
+    setError("");
+    if (t === "chat") setTask("chat");
+  }
+  function go(n: number) {
+    setPage(n);
+    focusOn("");
+  }
+  async function jump(c: Passage) {
+    const target = c.doc_id || paper.id;
+    const p = target === paper.id ? source : await readPaper(target);
+    if (!p) {
+      toast.error("Source has been removed.");
+      return;
+    }
+    openOther(target === paper.id ? undefined : p);
+    setPage(c.page);
+    focusOn(c.chunk_id);
+    show(true);
+  }
+  function add(s: string) {
+    change({ notes: [book.notes, s].filter(Boolean).join("\n\n") });
+    toast.success("Added to notes");
+  }
+  function speak(s: string) {
+    if (!window.speechSynthesis) {
+      toast.error("Speech synthesis is unavailable.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    if (talking) {
+      talk(false);
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(s.replace(/\[.*?\]/g, ""));
+    u.lang = /[\u0900-\u097f]/.test(s) ? "hi-IN" : lang;
+    u.onend = u.onerror = () => talk(false);
+    talk(true);
+    window.speechSynthesis.speak(u);
+  }
+  function dictate() {
+    const Recognition = speechAPI();
+    if (!Recognition) {
+      toast.error("Dictation requires browser speech recognition.");
+      return;
+    }
+    const rec = new Recognition();
+    rec.lang = lang;
+    rec.onresult = (e) =>
+      ask((v) => (v + " " + e.results[0][0].transcript).trim());
+    rec.onerror = () => {
+      listen(false);
+      toast.error("Voice input unavailable. Check microphone access.");
+    };
+    rec.onend = () => listen(false);
+    try {
+      listen(true);
+      rec.start();
+    } catch {
+      listen(false);
+      toast.error("Could not start dictation.");
+    }
+  }
+  async function run(
+    job: Job | "team",
+    q: string,
+    image?: string,
+    visual?: Passage,
+  ) {
+    if (busy || !source) return;
+    if (!q.trim()) {
+      setError("Enter a question or claim first.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setStatus("Selecting passages…");
+    setTab("chat");
+    show(false);
+    try {
+      const files = visual
+        ? [current!]
+        : [source, ...(await Promise.all(ids.map(readPaper)))];
+      if (files.some((f) => !f))
+        throw Error("A selected source is missing. Check your library.");
+      const all = (files as LocalPaper[]).flatMap((f) =>
+        (visual ? [visual] : f.passages).map((p) => ({
+          ...p,
+          filename: f.filename,
+          doc_id: f.id,
+        })),
+      );
+      const excerptMode = !mode && !image;
+      let answer = "",
+        citations: Evidence[] = [],
+        model = "";
+      if (excerptMode) {
+        if (job === "summary") {
+          const tips = spread(source.passages, 8);
+          citations = tips.map((p) => ({
+            ...p,
+            filename: source.filename,
+            doc_id: source.id,
+          }));
+          answer = tips
+            .map((p, i) => excerpt(p) + " [S" + (i + 1) + "]")
+            .join("\n\n");
+        } else {
+          for (const file of files) {
+            const found = search(
+              all.filter((p) => p.doc_id === file!.id),
+              q,
+            );
+            if (!found.citations.length) continue;
+            const offset = citations.length;
+            answer +=
+              (answer ? "\n\n" : "") +
+              found.answer.replace(
+                /\[page (\d+), chunk ([^\]]+)\]/g,
+                (_, p, id) =>
+                  "[S" +
+                  (offset +
+                    1 +
+                    found.citations.findIndex(
+                      (x) => x.page === Number(p) && x.chunk_id === id,
+                    )) +
+                  "]",
+              );
+            citations.push(...(found.citations as Evidence[]));
+          }
+          if (!answer)
+            answer = "No matching text. Try another term or switch to AI.";
+        }
+        model = "On device · selected excerpts";
+      } else {
+        const candidates = shortlist(
+          all,
+          q,
+          !["chat", "verify", "viva"].includes(job),
+        );
+        const sources = candidates.map((p) => ({
+          text: p.text_snippet,
+          doc: files.findIndex((f) => f!.id === p.doc_id),
+        }));
+        const pipeline = job === "team" ? stages : [job];
+        let prior = include ? book.notes.slice(-1200) : "";
+        if (job === "viva" && active)
+          prior += "\nPrevious question: " + active.answer.slice(-1300);
+        const steps: string[] = [];
+        for (const [i, stage] of pipeline.entries()) {
+          setStatus(
+            (pipeline.length > 1
+              ? i + 1 + " / 5 · " + stage
+              : "Reading " + sources.length + " passages") + "…",
+          );
+          const res = await fetch("/api/study", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sources,
+              question: q,
+              prior: prior.slice(-5400),
+              job: stage,
+              image,
+            }),
+            signal: AbortSignal.timeout(52000),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data?.answer)
+            throw Error(
+              data?.detail || "AI unavailable. Choose On device to continue.",
+            );
+          steps.push(
+            (pipeline.length > 1 ? "**" + stage.toUpperCase() + "**\n" : "") +
+              data.answer,
+          );
+          prior += "\n" + stage + "\n" + data.answer.slice(0, 1250);
+          model =
+            data.model +
+            " · " +
+            data.method +
+            " · " +
+            sources.length +
+            "/" +
+            all.length +
+            " passages";
+        }
+        const used: number[] = [];
+        answer = steps
+          .reverse()
+          .join("\n\n")
+          .replace(/\[S(\d+)\]/g, (_, i) => {
+            if (!used.includes(+i)) used.push(+i);
+            return "[S" + (used.indexOf(+i) + 1) + "]";
+          });
+        citations = used.map((i) => candidates[i - 1]);
+      }
+      const entry: Entry = {
+        id: crypto.randomUUID(),
+        doc_id: docRef.current,
+        question: q,
+        answer,
+        citations,
+        model,
+        created_at: new Date().toISOString(),
+      };
+      setTurns((old) => [...old, entry]);
+      ask("");
+      setTask(job === "viva" ? "viva" : "chat");
+      await logEntry(entry).catch(() => toast.error("Could not save history."));
+    } catch (e) {
+      setError(
+        (e as Error).name === "TimeoutError"
+          ? "Request timed out. Try a smaller selection or use On device."
+          : (e as Error).message,
+      );
+    } finally {
+      setStatus("");
+      setBusy(false);
+    }
+  }
+  if (!source || !current)
+    return (
+      <div className="empty">
+        {error || "Loading your document…"}
+        <button className="chip" onClick={exit}>
+          Back
+        </button>
+      </div>
+    );
+  const notes = [
+    book.notes,
+    ...book.clips.map(
+      (c) => "“" + c.quote + "” · p. " + c.page + "\n" + c.comment,
+    ),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const output =
+    exportType === "notes"
+      ? notes
+      : exportType === "answer" && active
+        ? formatEntry(active)
+        : turns.map(formatEntry).join("\n\n");
+  const summary = () =>
+    void run("summary", "Summarize the main ideas, details and limitations.");
+  const shared = ids.length + 1;
+  return (
+    <section
+      className={
+        "studio glass" +
+        (compact ? " compact" : "") +
+        (showReader ? " inspect" : "")
+      }
+    >
+      <div className="bar topbar">
+        <button aria-label="Close document" onClick={exit} disabled={busy}>
+          <ArrowLeft />
+        </button>
+        <div className="truncate flex-1">
+          <b>{paper.filename}</b>
+          <small className="truncate">
+            {book.project || "Personal workspace"} · {source.passages.length}{" "}
+            passages
+          </small>
+        </div>
+        <button className="chip" onClick={() => toggle(true)} disabled={busy}>
+          <FolderOpen />
+          {shared} source{shared > 1 ? "s" : ""}
+        </button>
+        <button
+          className="chip"
+          onClick={() => {
+            if (!cloud) {
+              toast.message(
+                "AI needs a configured server. Browser tools are ready.",
+              );
+              return;
+            }
+            setMode(!mode);
+            localStorage.setItem("anvyrith-mode", mode ? "local" : "ai");
+          }}
+          disabled={busy}
+          aria-label="Switch research mode"
+          aria-pressed={mode}
+        >
+          {mode ? <Sparkles /> : <Search />}
+          {mode ? "AI" : "On device"}
+        </button>
+      </div>
+      <div className="mobiletabs">
+        <button onClick={() => show(true)} aria-pressed={showReader}>
+          Reader
+        </button>
+        <button aria-pressed={!showReader} onClick={() => show(false)}>
+          Workspace
+        </button>
+      </div>
+      <div className="studio-grid">
+        <aside>
+          <button
+            aria-label="Collapse tools"
+            aria-pressed={compact}
+            onClick={() => collapse(!compact)}
+          >
+            <PanelLeft />
+            <span>Studio</span>
+          </button>
+          {choices
+            .filter(([t]) => t !== "stats" || /\.csv$/i.test(paper.filename))
+            .map(([t, label, Icon]) => (
+              <button
+                disabled={busy}
+                title={label}
+                aria-label={label}
+                key={t}
+                aria-pressed={tab === t}
+                onClick={() => select(t)}
+              >
+                <Icon />
+                <span>{label}</span>
+              </button>
+            ))}
+        </aside>
+        <div className="source-pane">
+          {otherSource && (
+            <button
+              className="bar truncate"
+              onClick={() => {
+                openOther(undefined);
+                go(source.passages[0].page);
+              }}
+            >
+              <ArrowLeft />
+              Back · Reading {otherSource.filename}
+            </button>
+          )}
+          <Reader
+            key={current.id}
+            paper={current}
+            page={page}
+            go={go}
+            focus={focus}
+            clips={otherSource ? [] : book.clips}
+            add={(c) => {
+              if (otherSource) {
+                toast.message("Open this source from Library to annotate it.");
+                return;
+              }
+              if (
+                book.clips.some(
+                  (x) =>
+                    c.chunk === x.chunk &&
+                    c.start < x.start + x.quote.length &&
+                    x.start < c.start + c.quote.length,
+                )
+              ) {
+                toast.message("This overlaps an existing highlight.");
+                return;
+              }
+              change({ clips: [c, ...book.clips] });
+              select("notes");
+            }}
+            analyze={(img, p) =>
+              void run(
+                "visual",
+                question ||
+                  "Explain the chart, table, equations or diagram on this page.",
+                img,
+                p,
+              )
+            }
+            busy={busy}
+            cloud={mode}
+          />
+        </div>
+        <div className="work column">
+          <div className="scroll content" ref={scroll}>
+            {mode && (tab === "summary" || tab === "research") && (
+              <small>AI sends selected excerpts to Gemini. Avoid confidential documents.</small>
+            )}
+            {tab === "chat" && (
+              <>
+                {!turns.length && !busy && (
+                  <>
+                    <div className="kicker">Research studio</div>
+                    <h1>
+                      Where to <em>begin?</em>
+                    </h1>
+                    <p className="muted">
+                      Ask about a passage or turn your reading into study
+                      material.
+                    </p>
+                    <div className="launch">
+                      <button onClick={summary}>
+                        <FileText />
+                        <span>Create a summary</span>
+                        <ChevronRight />
+                      </button>
+                      <button onClick={() => select("revision")}>
+                        <Layers />
+                        <span>Create a revision chart</span>
+                        <ChevronRight />
+                      </button>
+                      <button onClick={() => select("notes")}>
+                        <StickyNote />
+                        <span>Open notes</span>
+                        <ChevronRight />
+                      </button>
+                    </div>
+                    {paper.filename === "Alpine Lakes.pdf" && (
+                      <div className="flex flex-wrap gap-2">
+                        {[
+                          "What is a thermocline?",
+                          "Why are some lakes turquoise?",
+                          "How do you measure clarity?",
+                        ].map((s) => (
+                          <button
+                            className="chip"
+                            key={s}
+                            onClick={() => run("chat", s)}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+                {turns.map((e) => (
+                  <div key={e.id}>
+                    <Answer
+                      entry={e}
+                      ai={!!e.model?.includes("gemini")}
+                      jump={jump}
+                    />
+                    <div className="bar">
+                      <button onClick={() => add(formatEntry(e))}>
+                        <ClipboardPlus />
+                        Save to notes
+                      </button>
+                      <button onClick={() => speak(e.answer)}>
+                        <Volume2 />
+                        {talking ? "Stop" : "Listen"}
+                      </button>
+                      <button
+                        onClick={() => {
+                          exportAs("answer");
+                          select("export");
+                        }}
+                      >
+                        Export latest
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {status && (
+                  <div className="bar" role="status">
+                    <LoaderCircle className="animate-spin" />
+                    {status}
+                  </div>
+                )}
+              </>
+            )}
+            {tab === "summary" && (
+              <>
+                <h2>Summary</h2>
+                <p>
+                  {mode
+                    ? "Summarize a representative selection of up to 32 passages across selected sources."
+                    : "Extract key sentences from up to eight passages of the open document."}
+                </p>
+                <button className="primary mt-4" onClick={summary}>
+                  Create a summary
+                </button>
+              </>
+            )}
+            {tab === "revision" && (
+              <Revision
+                rows={source.passages}
+                done={book.done}
+                setDone={(done) => change({ done })}
+                go={jump}
+                save={add}
+              />
+            )}
+            {tab === "map" && <MapView rows={source.passages} go={jump} />}
+            {tab === "notes" && (
+              <>
+                <div className="bar">
+                  <h2>Notes</h2>
+                  <small role="status">{saved || "On this device"}</small>
+                </div>
+                <textarea
+                  className="pad"
+                  aria-label="Document notes"
+                  placeholder="Write a note, paste a quote or save an answer…"
+                  value={book.notes}
+                  onChange={(e) => change({ notes: e.target.value })}
+                />
+                <div className="bar">
+                  <button
+                    onClick={() =>
+                      add(
+                        paper.filename +
+                          ", p. " +
+                          page +
+                          ". Accessed " +
+                          new Date().toLocaleDateString() +
+                          ".",
+                      )
+                    }
+                  >
+                    + Page citation
+                  </button>
+                  <button
+                    onClick={() => {
+                      exportAs("notes");
+                      select("export");
+                    }}
+                  >
+                    <Download />
+                    Export notes
+                  </button>
+                </div>
+                <h3>Highlights · {book.clips.length}</h3>
+                {!book.clips.length && (
+                  <small>
+                    Select text in the reader, then choose Highlight.
+                  </small>
+                )}
+                {book.clips.map((c) => (
+                  <div className="clip" key={c.id}>
+                    <button
+                      onClick={() =>
+                        jump({
+                          page: c.page,
+                          chunk_id: c.chunk,
+                          text_snippet: c.quote,
+                        })
+                      }
+                    >
+                      p. {c.page} · {c.quote}
+                    </button>
+                    <input
+                      placeholder="Add a comment"
+                      value={c.comment}
+                      onChange={(e) =>
+                        change({
+                          clips: book.clips.map((x) =>
+                            x.id === c.id
+                              ? { ...x, comment: e.target.value }
+                              : x,
+                          ),
+                        })
+                      }
+                    />
+                    <button
+                      onClick={() => {
+                        change({
+                          clips: book.clips.filter((x) => x.id !== c.id),
+                        });
+                        toast("Highlight removed", {
+                          action: {
+                            label: "Undo",
+                            onClick: () =>
+                              update((latest) => {
+                                const restored = {
+                                  ...latest,
+                                  clips: [c, ...latest.clips],
+                                };
+                                void set("anvyrith:" + paper.id, restored);
+                                return restored;
+                              }),
+                          },
+                        });
+                      }}
+                    >
+                      Remove highlight
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
+            {tab === "research" && (
+              <>
+                <h2>Research tools</h2>
+                <p className="muted">
+                  Use the source picker to add documents. Check proposed gaps
+                  and hypotheses against the original studies.
+                </p>
+                {!mode ? (
+                  <p className="warning">
+                    Switch to AI to use these tools. On-device notes, revision
+                    and comparisons remain available.
+                  </p>
+                ) : (
+                  <>
+                    {tools.map(([t, label]) => (
+                      <button
+                        key={t}
+                        className="row"
+                        onClick={() => {
+                          if (t === "compare" && !ids.length) {
+                            toggle(true);
+                            return;
+                          }
+                          if (t === "verify") {
+                            setTask(t);
+                            setTab("chat");
+                            ask("");
+                            return;
+                          }
+                          setTask(t);
+                          void run(
+                            t,
+                            t === "viva"
+                              ? "Begin a viva on the document."
+                              : label,
+                          );
+                        }}
+                      >
+                        {label}
+                        <ChevronRight className="ml-auto" />
+                      </button>
+                    ))}
+                    <button
+                      className="row"
+                      onClick={() => {
+                        setTab("chat");
+                        setTask("team");
+                      }}
+                    >
+                      <Box />
+                      Five-stage research review
+                    </button>
+                    <small>
+                      Researcher → Analyst → Critic → Verifier → Synthesizer.
+                      Five sequential calls to the same model.
+                    </small>
+                  </>
+                )}
+              </>
+            )}
+            {tab === "diff" &&
+              (ids.length ? (
+                <Compare paper={source} other={ids[0]} />
+              ) : (
+                <>
+                  <h2>Compare versions</h2>
+                  <button className="chip" onClick={() => toggle(true)}>
+                    Choose a second file
+                  </button>
+                </>
+              ))}
+            {tab === "stats" && <Numbers paper={source} />}
+            {tab === "export" && (
+              <>
+                <h2>Export</h2>
+                <select
+                  value={exportType}
+                  onChange={(e) => exportAs(e.target.value)}
+                >
+                  <option value="notes">Notes and highlights</option>
+                  <option value="answer">Latest answer</option>
+                  <option value="all">Open conversation</option>
+                </select>
+                {output ? (
+                  <>
+                    <p className="my-4 muted">
+                      {output.length} characters · {paper.filename}
+                    </p>
+                    {["md", "pdf", "docx", "pptx", "tex"].map((x) => (
+                      <button
+                        key={x}
+                        className="row"
+                        onClick={() =>
+                          download(paper.filename + "\n\n" + output, x).catch(
+                            (e) => toast.error(e.message),
+                          )
+                        }
+                      >
+                        <Download />
+                        {x === "pdf"
+                          ? "Print / Save PDF"
+                          : x === "tex"
+                            ? "LaTeX"
+                            : x.toUpperCase()}
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <p className="my-4">
+                    Nothing to export yet. Choose a different section or save a
+                    note first.
+                  </p>
+                )}
+              </>
+            )}
+            {error && (
+              <p className="warning" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+          {tab === "chat" && (
+            <form
+              className="askbox"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void run(task, question);
+              }}
+            >
+              {task !== "chat" && (
+                <button type="button" onClick={() => setTask("chat")}>
+                  {task === "team"
+                    ? "Five-stage review"
+                    : task === "verify"
+                      ? "Verify a claim"
+                      : "Viva"}{" "}
+                  <X />
+                </button>
+              )}
+              <textarea
+                aria-label="Question"
+                maxLength={4000}
+                placeholder={
+                  task === "verify"
+                    ? "Enter the claim to check…"
+                    : mode
+                      ? "Ask in your language…"
+                      : "Search for words in the text…"
+                }
+                value={question}
+                onChange={(e) => ask(e.target.value)}
+                disabled={busy}
+                rows={2}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing
+                  ) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+              />
+              <div className="bar">
+                {mode && (
+                  <label className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={include}
+                      onChange={(e) => setInclude(e.target.checked)}
+                    />
+                    Use notes
+                  </label>
+                )}
+                <select
+                  aria-label="Voice language"
+                  value={lang}
+                  onChange={(e) => setLang(e.target.value)}
+                >
+                  {[
+                    "en-IN",
+                    "hi-IN",
+                    "es-ES",
+                    "fr-FR",
+                    "de-DE",
+                    "ta-IN",
+                    "bn-IN",
+                  ].map((l) => (
+                    <option key={l}>{l}</option>
+                  ))}
+                </select>
+                {speechAPI() && (
+                  <button
+                    aria-label="Dictate"
+                    type="button"
+                    disabled={listening || busy}
+                    onClick={dictate}
+                  >
+                    <Mic />
+                    {listening ? "Listening" : ""}
+                  </button>
+                )}
+                <button
+                  aria-label="Send question"
+                  className="send ml-auto"
+                  disabled={busy || !question.trim()}
+                >
+                  <ArrowUp />
+                </button>
+              </div>
+              <small>
+                {mode
+                  ? "AI sends selected excerpts, questions and any requested page image to Gemini. Avoid private data."
+                  : "On-device text search · no AI generation"}
+              </small>
+            </form>
+          )}
+        </div>
+      </div>
+      <Dialog
+        open={drawer}
+        onClose={() => toggle(false)}
+        title="Project & sources"
+      >
+        <label>
+          Project name
+          <input
+            placeholder="Group this document in Library"
+            value={book.project}
+            onChange={(e) => change({ project: e.target.value.slice(0, 60) })}
+          />
+        </label>
+        <small>
+          Include up to three more documents. Versions compares the first two.
+        </small>
+        {docs.map((d) => (
+          <button
+            key={d.id}
+            className="row"
+            disabled={
+              d.id === paper.id || (!ids.includes(d.id) && ids.length >= 3)
+            }
+            aria-pressed={ids.includes(d.id) || d.id === paper.id}
+            onClick={() =>
+              change({
+                others: ids.includes(d.id)
+                  ? ids.filter((x) => x !== d.id)
+                  : [...ids, d.id],
+              })
+            }
+          >
+            <FileText />
+            <span className="truncate">{d.filename}</span>
+            {(ids.includes(d.id) || paper.id === d.id) && (
+              <Check className="ml-auto" />
+            )}
+          </button>
+        ))}
+        <button
+          className="primary mt-3"
+          onClick={() => {
+            toggle(false);
+            void refresh();
+          }}
+        >
+          Done
+        </button>
+      </Dialog>
+    </section>
+  );
+}

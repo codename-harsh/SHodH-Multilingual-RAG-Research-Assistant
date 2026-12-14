@@ -228,6 +228,9 @@ services:
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
         NEXT_PUBLIC_REQUIRE_API_KEY: ${NEXT_PUBLIC_REQUIRE_API_KEY:-false}
+    env_file:
+      - path: .env.anvyrith
+        required: false
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     ports:

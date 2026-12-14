@@ -1,3 +1,4 @@
 {
+  "ignorePatterns": ["public/ocr/**"],
   "extends": "next/core-web-vitals"
 }

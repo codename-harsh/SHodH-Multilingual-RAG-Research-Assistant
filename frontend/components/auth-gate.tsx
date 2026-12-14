@@ -113,10 +113,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         >
           <HardDrive />
           <span>
-            <b>Browser search</b>
+            <b>Personal workspace</b>
             <small>
-              Find exact excerpts by keyword. Your PDFs and history stay in this
-              browser.
+              Keep documents, notes and history in this browser. Choose
+              on-device search or send excerpts for AI analysis.
             </small>
           </span>
           {!ai && <Check />}
@@ -131,7 +131,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <div className="flex gap-3">
             <Cloud />
             <span>
-              <b>AI answers</b>
+              <b>Shared index · FastAPI</b>
               <small>
                 Ask across languages with Gemini and Cohere. Files, passages and
                 questions go to the shared workspace and providers.
@@ -143,7 +143,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             <>
               <small className="break-all">{host}</small>
               <input
-                aria-label="Shodh access key"
+                aria-label="ANVYRITH access key"
                 autoComplete="off"
                 type="password"
                 required={
@@ -151,7 +151,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 }
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
-                placeholder="Shodh access key, if required"
+                placeholder="ANVYRITH access key, if required"
               />
               <button className="primary" disabled={pending}>
                 {pending ? "Connecting…" : ai ? "Reconnect" : "Connect to AI"}
@@ -159,8 +159,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             </>
           ) : (
             <small>
-              AI needs a connected server. Browser search is available on this
-              device.
+              This deployment uses the personal workspace. Open a document to
+              use its AI tools.
             </small>
           )}
           {reason && (

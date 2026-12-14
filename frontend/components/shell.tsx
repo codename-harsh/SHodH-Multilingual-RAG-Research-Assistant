@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  Telescope,
   History,
   MessagesSquare,
   ChevronDown,
@@ -39,6 +40,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const links = [
     ["/", "Ask", MessagesSquare],
     ["/docs", "Library", BookOpen],
+    ["/discover", "Discover", Telescope],
     ["/history", "History", History],
   ] as const;
   return (
@@ -48,7 +50,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="mast">
         <Link href="/" className="logo">
           <Mark />
-          Shodh
+          ANVYRITH
         </Link>
         <nav className="glass">
           {links.map(([url, label, Icon]) => (
@@ -70,7 +72,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-2 justify-end">
           <button className="chip glass" onClick={settings} disabled={busy}>
             {ai ? <Cloud size={16} /> : <HardDrive size={16} />}
-            {ai ? "AI answers" : "Browser search"}
+            {ai ? "Shared index" : "Personal"}
             <ChevronDown size={14} />
           </button>
           <ThemeToggle />
@@ -88,11 +90,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <main>{children}</main>
       <footer>
         <span>
-          SHODH <i /> MULTILINGUAL RESEARCH
+          RESEARCH <i /> STUDIO
         </span>
-        <Link href="/eval">
-          <ChartNoAxesCombined size={14} /> Evaluation
-        </Link>
+        {ai && (
+          <Link href="/eval">
+            <ChartNoAxesCombined size={14} /> Evaluation
+          </Link>
+        )}
       </footer>
       <Toaster theme="dark" position="bottom-center" richColors />
     </div>
