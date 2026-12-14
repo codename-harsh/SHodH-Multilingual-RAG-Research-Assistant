@@ -549,6 +549,8 @@ option {
   }
   .studio aside {
     flex-direction: row;
+    scrollbar-width: thin;
+    scrollbar-color: #82a9da66 transparent;
     flex: none;
     padding: 6px;
     gap: 4px;
@@ -624,6 +626,24 @@ option {
   }
   .mast .chip svg:last-child {
     display: none;
+  }
+}
+@media (max-width: 850px) {
+  .studio aside button:not(.icon, .chip, .primary, .send, .cite) {
+    padding: 6px 7px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .studio .launch {
+    gap: 6px;
+    margin: 14px 0;
+  }
+  .studio .launch button:not(.chip) {
+    padding: 10px 12px;
+  }
+  .studio .askbox textarea {
+    min-height: 36px;
+    height: 42px;
   }
 }
 @media (max-width: 450px) {

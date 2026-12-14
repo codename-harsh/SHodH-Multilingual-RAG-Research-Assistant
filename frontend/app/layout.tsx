@@ -7,6 +7,9 @@ import type { Metadata } from "next";
 import { AuthGate } from "@/components/auth-gate";
 import { Shell } from "@/components/shell";
 
+// Resolve the runtime capability without a client-side health request.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "ANVYRITH — Document research",
   description: "Multilingual RAG research assistant",
@@ -18,7 +21,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <AuthGate>
+        <AuthGate cloud={Boolean(process.env.ANVYRITH_GEMINI_API_KEY?.trim())}>
           <Shell>{children}</Shell>
         </AuthGate>
       </body>

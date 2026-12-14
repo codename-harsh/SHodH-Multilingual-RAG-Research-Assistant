@@ -19,6 +19,11 @@ export default function History() {
       })
       .catch((e) => setStatus(e.message));
   }, [ai, loading]);
+  const recent = rows.filter(
+    (row, i) =>
+      !row.conversation ||
+      rows.findIndex((r) => r.conversation === row.conversation) === i,
+  );
   return (
     <section className="glass panel">
       <header>
@@ -28,9 +33,11 @@ export default function History() {
         </Link>
       </header>
       <p className="muted mb-6">
-        {ai ? "Shared AI workspace" : "This browser"} · Recent answers
+        {ai
+          ? "Shared AI workspace · Recent answers"
+          : "This browser · Recent conversations"}
       </p>
-      {rows.map((r) => (
+      {recent.map((r) => (
         <Link className="row" key={r.id} href={"/chat?entry=" + r.id}>
           <div className="min-w-0 flex-1">
             <b className="block truncate">{r.question}</b>

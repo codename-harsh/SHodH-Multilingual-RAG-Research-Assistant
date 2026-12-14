@@ -15,6 +15,7 @@ import type { LocalPaper, Passage } from "@/lib/library";
 import { Dialog } from "./ui/dialog";
 import { loadPDF, paint } from "@/lib/imports";
 import { editPDF } from "@/lib/outputs";
+import { dois } from "@/lib/catalogue";
 import { toast } from "sonner";
 export type Clip = {
   page: number;
@@ -74,7 +75,7 @@ export function Reader({
         ?.scrollIntoView({ block: "nearest" });
   }, [page, focus, view]);
   useEffect(() => {
-    if (focus) setView("text");
+    if (focus) setView(focus.startsWith("image-") ? "pdf" : "text");
   }, [focus]);
   useEffect(() => {
     if (!isPDF || view !== "pdf") return;
@@ -238,6 +239,17 @@ export function Reader({
                 </p>
               );
             })}
+            {dois(rows.map((row) => row.text_snippet).join(" ")).map((doi) => (
+              <a
+                key={doi}
+                className="block my-3 text-sm underline break-all"
+                target="_blank"
+                rel="noreferrer"
+                href={"https://doi.org/" + doi}
+              >
+                Open cited DOI · {doi} ↗
+              </a>
+            ))}
             {!rows.length && <small>No readable text on this page.</small>}
           </article>
         ) : (
@@ -304,7 +316,7 @@ export function Reader({
                 onClick={() =>
                   analyze(
                     canvas.current!.toDataURL("image/jpeg", 0.76).split(",")[1],
-                    rows[0] || {
+                    {
                       page,
                       chunk_id: "image-" + page,
                       text_snippet: "Page image " + page,
@@ -313,7 +325,7 @@ export function Reader({
                 }
               >
                 <ScanEye />
-                Analyze page
+                Analyze with Gemini
               </button>
             )}
           </>

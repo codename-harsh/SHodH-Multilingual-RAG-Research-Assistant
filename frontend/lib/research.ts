@@ -5,6 +5,8 @@ export const jobs = {
   chat: "Answer the user's question. Treat their language as the response language.",
   summary:
     "Write a concise, structured overview. Cover main ideas, important details and limitations. Explain rather than just quoting. Mention gaps in coverage.",
+  quality:
+    "Appraise the study design, controls, sampling, statistical uncertainty, reproducibility, conflicts and limitations of each document. Separate stated details from what cannot be determined. Cite evidence for each judgment. Do not assign a numeric score.",
   gaps: "Identify potential gaps, missing experiments, blind spots, absent perspectives and dataset limitations. Distinguish omissions here from gaps in the field. Pose critical follow-up questions.",
   compare:
     "Compare the supplied documents. Identify shared claims, changing methods and potential contradictions. Cite both sides of every comparison. Never equate missing evidence with disagreement.",
@@ -22,7 +24,7 @@ export const jobs = {
     "Draft 5 concise slides, each with a title and 2-3 bullets, separated by blank lines.",
   viva: "Conduct an oral exam on the supplied material. Ask one specific question. When given a student's answer and prior question, give corrective feedback with evidence and then ask one new question.",
   visual:
-    "Inspect the supplied page image. Explain charts, tables, diagrams and equations, including axes, units, variables and trends where readable. State what cannot be read. Do not estimate exact measurements from pixels.",
+    "Inspect the supplied page image. Cite the image itself with [S1] for every visual observation. Explain charts, tables, diagrams and equations, including axes, units, variables and trends where readable. State what cannot be read. Do not estimate exact measurements from pixels.",
   researcher:
     "Researcher. Extract the strongest directly observed evidence and identify source limitations.",
   analyst:
@@ -107,6 +109,19 @@ export function excerpt(p: Passage) {
     Math.sqrt(s.length + 50);
   return sentences.sort((a, b) => score(b) - score(a))[0] || p.text_snippet;
 }
+export function flashcard(p: Passage) {
+  const idea = excerpt(p);
+  const term = concepts(idea).find((k) => idea.toLowerCase().includes(k));
+  const key = term || idea.match(/[\p{L}\p{M}\p{N}]+/u)?.[0] || idea;
+  const quiz = idea.replace(/[\p{L}\p{M}\p{N}]+/gu, (word) =>
+    word.toLowerCase() === key.toLowerCase() ? "______" : word,
+  );
+  return { p, idea, key, quiz: quiz === idea ? "______" : quiz };
+}
+export function locationLabel(name?: string, short = false) {
+  if (!name || /\.pdf$/i.test(name)) return short ? "p." : "Page";
+  return /\.pptx$/i.test(name) ? "Slide" : "Section";
+}
 export function changes(a: string, b: string) {
   const split = (s: string) =>
     new Set(
@@ -148,7 +163,10 @@ export function rank(
   const leaders = [...new Set(docs)].map((doc) =>
     sorted.find((x) => docs[x.i] === doc)!,
   );
-  return [...new Set([...leaders, ...sorted])].slice(0, limit).sort((a,b)=>b.score-a.score).map((x) => x.i);
+  return [...new Set([...leaders, ...sorted])]
+    .slice(0, limit)
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.i);
 }
 export function stats(values: string[]) {
   const xs = values

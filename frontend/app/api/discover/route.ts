@@ -1,3 +1,4 @@
+import { openAlexRows } from "@/lib/catalogue";
 import { NextRequest } from "next/server";
 export const maxDuration = 20;
 export async function GET(req: NextRequest) {
@@ -34,25 +35,7 @@ export async function GET(req: NextRequest) {
     if (via === "arxiv") return Response.json({ xml: await r.text() });
     const data = await r.json();
     if (via === "openalex") {
-      const works: {
-        title: string;
-        doi: string;
-        id: string;
-        publication_year: number;
-        authorships: { author: { display_name: string } }[];
-        is_retracted: boolean;
-        open_access: { oa_url?: string };
-      }[] = data.results;
-      return Response.json({
-        rows: works.map((x) => ({
-          title: x.title,
-          url: x.doi || x.id,
-          year: x.publication_year,
-          authors: x.authorships.slice(0, 4).map((a) => a.author.display_name),
-          open: x.open_access?.oa_url,
-          retracted: x.is_retracted,
-        })),
-      });
+      return Response.json({ rows: openAlexRows(data) });
     }
     const works: {
       title: string[];

@@ -1,6 +1,9 @@
+import { dois, newResults } from "../lib/catalogue.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  flashcard,
+  locationLabel,
   spread,
   ground,
   rank,
@@ -14,6 +17,37 @@ import {
 } from "../lib/research.ts";
 import { fromText, appendPage } from "../lib/imports.ts";
 import { pages, latex } from "../lib/outputs.ts";
+
+test("References link literal identifiers and alerts exclude saved results", () => {
+  assert.deepEqual(dois("See (10.1234/abc). 10.1234/abc or 10.1000/a(3)."), [
+    "10.1234/abc",
+    "10.1000/a(3)",
+  ]);
+  assert.deepEqual(
+    newResults(
+      [
+        { url: "https://old" },
+        { url: "https://new" },
+        { url: "https://new" },
+        { url: "http://bad" },
+      ],
+      ["https://old"],
+    ),
+    [{ url: "https://new" }],
+  );
+});
+test("Flashcards conceal repeated answers throughout the passage", () => {
+  const card = flashcard({
+    text_snippet: "Lakes retain heat and lakes reflect light.",
+  });
+  assert.equal(card.key, "lakes");
+  assert.equal(card.quiz, "______ retain heat and ______ reflect light.");
+});
+test("References describe logical sections and physical pages separately", () => {
+  assert.equal(locationLabel("study.PDF"), "Page");
+  assert.equal(locationLabel("study.pptx"), "Slide");
+  assert.equal(locationLabel("study.docx"), "Section");
+});
 
 test("AI citations resolve only to selected source numbers", () => {
   assert.deepEqual(ground("One [S1] [S7] Two [2] [S1]", [1, 2]), {

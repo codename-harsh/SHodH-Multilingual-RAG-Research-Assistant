@@ -22,6 +22,7 @@ export type LocalPaper = Paper & {
   pages?: number;
 };
 export type Entry = {
+  conversation?: string;
   id: string;
   question: string;
   answer: string;

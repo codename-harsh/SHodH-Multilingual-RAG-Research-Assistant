@@ -14,6 +14,7 @@ import { localDocs, type Paper } from "@/lib/library";
 import { Dialog } from "@/components/ui/dialog";
 
 type Workspace = {
+  cloud: boolean;
   ai: boolean;
   docs: Paper[];
   refresh: () => Promise<void>;
@@ -26,7 +27,13 @@ type Workspace = {
 const Context = createContext<Workspace | null>(null);
 export const useWorkspace = () => useContext(Context)!;
 
-export function AuthGate({ children }: { children: React.ReactNode }) {
+export function AuthGate({
+  children,
+  cloud,
+}: {
+  children: React.ReactNode;
+  cloud: boolean;
+}) {
   const [ai, setAI] = useState(false);
   const [docs, setDocs] = useState<Paper[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,7 +103,17 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   };
   return (
     <Context.Provider
-      value={{ ai, docs, loading, refresh, settings, busy, setBusy, error }}
+      value={{
+        cloud,
+        ai,
+        docs,
+        loading,
+        refresh,
+        settings,
+        busy,
+        setBusy,
+        error,
+      }}
     >
       <div key={String(ai)}>{children}</div>
       <Dialog

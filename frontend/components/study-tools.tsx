@@ -2,18 +2,20 @@
 import { useState, useMemo, useEffect } from "react";
 import { Check, RotateCcw, ChevronRight, FileText } from "lucide-react";
 import type { LocalPaper, Passage } from "@/lib/library";
-import { concepts, excerpt, spread, stats, changes } from "@/lib/research";
+import { concepts, flashcard, spread, stats, changes } from "@/lib/research";
 import { toast } from "sonner";
 import { readPaper } from "@/lib/library";
 
 export function Revision({
   rows,
+  unit,
   go,
   done,
   setDone,
   save,
 }: {
   rows: Passage[];
+  unit: string;
   go: (p: Passage) => void;
   done: string[];
   setDone: (d: string[]) => void;
@@ -22,24 +24,7 @@ export function Revision({
   const [index, setIndex] = useState(0),
     [reveal, setReveal] = useState(false),
     [cards, setCards] = useState(false);
-  const topics = useMemo(
-    () =>
-      spread(rows, 40).map((p) => {
-        const idea = excerpt(p),
-          key = concepts(idea, 1)[0] || idea.split(" ")[0];
-        const at = idea.toLowerCase().indexOf(key.toLowerCase());
-        return {
-          p,
-          idea,
-          key,
-          quiz:
-            at < 0
-              ? idea
-              : idea.slice(0, at) + " ______ " + idea.slice(at + key.length),
-        };
-      }),
-    [rows],
-  );
+  const topics = useMemo(() => spread(rows, 40).map(flashcard), [rows]);
   const current = topics[index];
   const count = topics.filter((t) => done.includes(t.p.chunk_id)).length;
   function toggle(id: string) {
@@ -82,7 +67,7 @@ export function Revision({
           </button>
           <div className="bar">
             <button onClick={() => go(current.p)}>
-              Source · p. {current.p.page}
+              Source · {unit} {current.p.page}
             </button>
             <button
               onClick={() => {
@@ -118,13 +103,17 @@ export function Revision({
               >
                 <b className="capitalize">{key}</b>
                 <small>
-                  p. {p.page} · {p.chunk_id}
+                  {unit} {p.page} · {p.chunk_id}
                 </small>
               </button>
               {i === index && (
                 <div className="branch-body">
                   <p>{idea}</p>
-                  <button onClick={() => save(idea + " (p. " + p.page + ")")}>
+                  <button
+                    onClick={() =>
+                      save(idea + " (" + unit + " " + p.page + ")")
+                    }
+                  >
                     + Save to notes
                   </button>
                 </div>
@@ -139,9 +128,11 @@ export function Revision({
 
 export function MapView({
   rows,
+  unit,
   go,
 }: {
   rows: Passage[];
+  unit: string;
   go: (p: Passage) => void;
 }) {
   const data = useMemo(() => {
@@ -194,7 +185,7 @@ export function MapView({
       {current.links.slice(0, 15).map((p) => (
         <button className="row" key={p.chunk_id} onClick={() => go(p)}>
           <FileText />
-          p. {p.page}
+          {unit} {p.page}
           <span className="line-clamp-2">{p.text_snippet}</span>
         </button>
       ))}

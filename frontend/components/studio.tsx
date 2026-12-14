@@ -1,4 +1,5 @@
 "use client";
+import { locationLabel } from "@/lib/research";
 import { useState, useEffect, useRef } from "react";
 import { get, set } from "idb-keyval";
 import {
@@ -64,6 +65,7 @@ const choices = [
 ] as const;
 type Tab = (typeof choices)[number][0];
 const tools: [Job, string][] = [
+  ["quality", "Methods & evidence quality"],
   ["gaps", "Research gaps & blind spots"],
   ["compare", "Compare claims & contradictions"],
   ["verify", "Verify a claim"],
@@ -112,7 +114,9 @@ function formatEntry(e: Entry) {
         (i + 1) +
         "] " +
         (c.filename || "Source") +
-        " · p. " +
+        " · " +
+        locationLabel(c.filename, true) +
+        " " +
         c.page +
         " · " +
         c.chunk_id +
@@ -122,7 +126,7 @@ function formatEntry(e: Entry) {
   ].join("\n\n");
 }
 export default function Studio({ paper, initial, start, exit }: Props) {
-  const { docs, busy, setBusy, refresh } = useWorkspace();
+  const { cloud, docs, busy, setBusy, refresh } = useWorkspace();
   const [source, setSource] = useState<LocalPaper>(),
     [error, setError] = useState(""),
     [status, setStatus] = useState("");
@@ -136,17 +140,22 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     [drawer, toggle] = useState(false);
   const [turns, setTurns] = useState(initial),
     [question, ask] = useState(start),
-    [cloud, enable] = useState(false),
-    [mode, setMode] = useState(false);
+    [mode, setMode] = useState(
+      () => cloud && localStorage.getItem("anvyrith-mode") !== "local",
+    );
   const [task, setTask] = useState<Job | "team">("chat"),
     [include, setInclude] = useState(false);
   const [listening, listen] = useState(false),
     [talking, talk] = useState(false);
+  const [summaryLanguage, setSummaryLanguage] = useState("English");
   const [lang, setLang] = useState("en-IN"),
     [exportType, exportAs] = useState("notes");
   const [otherSource, openOther] = useState<LocalPaper>();
   const scroll = useRef<HTMLDivElement>(null);
   const docRef = useRef(paper.id);
+  const [conversation] = useState(
+    () => initial[0]?.conversation || crypto.randomUUID(),
+  );
   const ids = book.others.filter((id) => docs.some((d) => d.id === id));
   const current = otherSource || source;
   const active = turns.at(-1);
@@ -169,20 +178,6 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         setPage(p.passages[0].page);
       })
       .catch((e) => setError(e.message));
-    fetch("/api/study", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(10000),
-    })
-      .then((r) => r.json())
-      .then((x) => {
-        if (!stop) {
-          enable(x.enabled);
-          setMode(
-            x.enabled && localStorage.getItem("anvyrith-mode") !== "local",
-          );
-        }
-      })
-      .catch(() => enable(false));
     return () => {
       stop = true;
       window.speechSynthesis?.cancel();
@@ -346,7 +341,23 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         }));
         const pipeline = job === "team" ? stages : [job];
         let prior = include ? book.notes.slice(-1200) : "";
-        if (job === "viva" && active)
+        if (
+          job === "chat" &&
+          active?.model?.includes("gemini") &&
+          active.conversation === conversation
+        ) {
+          prior +=
+            "\nPrevious question and answer for resolving follow-ups only: " +
+            active.question.slice(-400) +
+            "\n" +
+            active.answer.replace(/\[S\d+\]/g, "").slice(-1500);
+        }
+        if (
+          job === "viva" &&
+          active?.model?.includes("gemini") &&
+          task === "viva" &&
+          q !== "Begin a viva on the document."
+        )
           prior += "\nPrevious question: " + active.answer.slice(-1300);
         const steps: string[] = [];
         for (const [i, stage] of pipeline.entries()) {
@@ -400,6 +411,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       const entry: Entry = {
         id: crypto.randomUUID(),
         doc_id: docRef.current,
+        conversation,
         question: q,
         answer,
         citations,
@@ -433,7 +445,15 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   const notes = [
     book.notes,
     ...book.clips.map(
-      (c) => "“" + c.quote + "” · p. " + c.page + "\n" + c.comment,
+      (c) =>
+        "“" +
+        c.quote +
+        "” · " +
+        locationLabel(paper.filename, true) +
+        " " +
+        c.page +
+        "\n" +
+        c.comment,
     ),
   ]
     .filter(Boolean)
@@ -445,7 +465,12 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         ? formatEntry(active)
         : turns.map(formatEntry).join("\n\n");
   const summary = () =>
-    void run("summary", "Summarize the main ideas, details and limitations.");
+    void run(
+      "summary",
+      "Summarize the main ideas, details and limitations in " +
+        summaryLanguage +
+        ".",
+    );
   const shared = ids.length + 1;
   return (
     <section
@@ -579,7 +604,10 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         <div className="work column">
           <div className="scroll content" ref={scroll}>
             {mode && (tab === "summary" || tab === "research") && (
-              <small>AI sends selected excerpts to Gemini. Avoid confidential documents.</small>
+              <small>
+                AI sends selected excerpts to Gemini. Avoid confidential
+                documents.
+              </small>
             )}
             {tab === "chat" && (
               <>
@@ -645,14 +673,16 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                         <Volume2 />
                         {talking ? "Stop" : "Listen"}
                       </button>
-                      <button
-                        onClick={() => {
-                          exportAs("answer");
-                          select("export");
-                        }}
-                      >
-                        Export latest
-                      </button>
+                      {e === active && (
+                        <button
+                          onClick={() => {
+                            exportAs("answer");
+                            select("export");
+                          }}
+                        >
+                          Export latest
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -672,6 +702,34 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                     ? "Summarize a representative selection of up to 32 passages across selected sources."
                     : "Extract key sentences from up to eight passages of the open document."}
                 </p>
+                {mode && (
+                  <label className="block mt-4">
+                    Summary language{" "}
+                    <select
+                      value={summaryLanguage}
+                      onChange={(e) => setSummaryLanguage(e.target.value)}
+                    >
+                      {[
+                        "English",
+                        "Hindi",
+                        "Bengali",
+                        "Marathi",
+                        "Tamil",
+                        "Telugu",
+                        "Gujarati",
+                        "Urdu",
+                        "Spanish",
+                        "French",
+                        "German",
+                        "Arabic",
+                        "Japanese",
+                        "Chinese",
+                      ].map((language) => (
+                        <option key={language}>{language}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <button className="primary mt-4" onClick={summary}>
                   Create a summary
                 </button>
@@ -679,6 +737,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             )}
             {tab === "revision" && (
               <Revision
+                unit={locationLabel(source.filename, true)}
                 rows={source.passages}
                 done={book.done}
                 setDone={(done) => change({ done })}
@@ -686,7 +745,13 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                 save={add}
               />
             )}
-            {tab === "map" && <MapView rows={source.passages} go={jump} />}
+            {tab === "map" && (
+              <MapView
+                unit={locationLabel(source.filename, true)}
+                rows={source.passages}
+                go={jump}
+              />
+            )}
             {tab === "notes" && (
               <>
                 <div className="bar">
@@ -704,8 +769,10 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                   <button
                     onClick={() =>
                       add(
-                        paper.filename +
-                          ", p. " +
+                        current.filename +
+                          ", " +
+                          locationLabel(current.filename, true) +
+                          " " +
                           page +
                           ". Accessed " +
                           new Date().toLocaleDateString() +
@@ -713,7 +780,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                       )
                     }
                   >
-                    + Page citation
+                    + {locationLabel(current.filename)} citation
                   </button>
                   <button
                     onClick={() => {
@@ -742,7 +809,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                         })
                       }
                     >
-                      p. {c.page} · {c.quote}
+                      {locationLabel(paper.filename, true)} {c.page} · {c.quote}
                     </button>
                     <input
                       placeholder="Add a comment"
@@ -997,7 +1064,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               </div>
               <small>
                 {mode
-                  ? "AI sends selected excerpts, questions and any requested page image to Gemini. Avoid private data."
+                  ? "AI sends excerpts, questions, follow-up context and requested page images to Gemini. Avoid private data."
                   : "On-device text search · no AI generation"}
               </small>
             </form>

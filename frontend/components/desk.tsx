@@ -1,4 +1,5 @@
 "use client";
+import { locationLabel } from "@/lib/research";
 import dynamic from "next/dynamic";
 const Studio = dynamic(() => import("./studio"), {
   ssr: false,
@@ -78,6 +79,8 @@ export function Answer({
       </div>
       <p dir="auto" className="whitespace-pre-wrap leading-7">
         {entry.answer
+          .replace(/^#{1,6}\s+(.+)$/gm, "**$1**")
+          .replace(/^([ \t]*)[*-]\s+/gm, "$1• ")
           .split(
             /(\[S\d+\]|\[\s*page\s+\d+\s*,\s*chunk\s+[^\]]+\]|\*\*[^*]+\*\*)/gi,
           )
@@ -94,7 +97,7 @@ export function Answer({
                   onClick={() => jump(c)}
                   title={c.filename}
                 >
-                  S{marker[1]} · p. {c.page}
+                  S{marker[1]} · {locationLabel(c.filename, true)} {c.page}
                 </button>
               ) : null;
             }
@@ -135,7 +138,8 @@ export function Answer({
         <details id={entry.id + "-" + i} key={i}>
           <summary>
             <FileText size={15} />
-            <span className="truncate">{c.filename}</span> Page {c.page}
+            <span className="truncate">{c.filename}</span>{" "}
+            {locationLabel(c.filename)} {c.page}
             <span>{c.chunk_id}</span>
             <ChevronDown size={15} className="ml-auto" />
           </summary>
@@ -189,7 +193,17 @@ export function Desk() {
           const entry = rows.find((x) => x.id === log);
           if (entry) {
             setDoc(entry.doc_id);
-            setTurns([entry]);
+            setTurns(
+              !ai && entry.conversation
+                ? rows
+                    .filter(
+                      (e) =>
+                        e.doc_id === entry.doc_id &&
+                        e.conversation === entry.conversation,
+                    )
+                    .reverse()
+                : [entry],
+            );
           } else setProblem("That answer is no longer in recent history.");
         })
         .catch((e) => {
@@ -237,7 +251,9 @@ export function Desk() {
           }
         }
         if (!file)
-          throw new Error("Sample could not load. Retry or select your own file.");
+          throw new Error(
+            "Sample could not load. Retry or select your own file.",
+          );
       }
       if (file.size > 25 * 1024 * 1024)
         throw new Error("Choose a file up to 25 MB.");

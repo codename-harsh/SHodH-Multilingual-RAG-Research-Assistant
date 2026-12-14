@@ -2,10 +2,16 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  webpack(config, {isServer, webpack}) {
+  webpack(config, { isServer, webpack }) {
     // PptxGenJS declares these server-only imports disabled in its browser map.
-    if(!isServer) config.plugins.push(new webpack.IgnorePlugin({ resourceRegExp:/^node:(fs|https)$/,contextRegExp:/pptxgenjs/ }))
-    return config
+    if (!isServer)
+      config.plugins.push(
+        new webpack.IgnorePlugin({
+          resourceRegExp: /^node:(fs|https)$/,
+          contextRegExp: /pptxgenjs/,
+        }),
+      );
+    return config;
   },
   async headers() {
     return [
