@@ -28,3 +28,12 @@ def test_citation_validation_ignores_spacing_and_case():
     chunks = [{"page": 3, "chunk_id": "p3-c1"}]
 
     assert remove_unverified_citations("[ PAGE 3 , CHUNK p3-c1 ]", chunks) == "[ PAGE 3 , CHUNK p3-c1 ]"
+
+
+def test_hindi_citations_are_checked_before_normalizing_for_the_browser():
+    from app.pipeline.llm.citations import verified_citations
+
+    context = [{"page": 3, "chunk_id": "p3-c0", "text": "Use a Secchi disk."}]
+    answer = "गहराई दर्ज करें [पृष्ठ ३, खंड p3-c0]। [पृष्ठ 9, खंड p9-c0]"
+    assert remove_unverified_citations(answer, context).strip() == "गहराई दर्ज करें [page 3, chunk p3-c0]।"
+    assert verified_citations(answer, context)[0]["chunk_id"] == "p3-c0"

@@ -2,7 +2,10 @@ import re
 from collections import Counter
 
 
-_CITATION = re.compile(r"\[\s*page\s+(\d+)\s*,\s*chunk\s+([^\]]+)\]", re.IGNORECASE)
+_CITATION = re.compile(
+    r"\[\s*(?:page|पृष्ठ|पेज)\s+(\d+)\s*,\s*(?:chunk|खंड|खण्ड|चंक)\s+([^\]]+)\]",
+    re.IGNORECASE,
+)
 
 
 def remove_unverified_citations(answer: str, chunks: list[dict]) -> str:
@@ -12,7 +15,11 @@ def remove_unverified_citations(answer: str, chunks: list[dict]) -> str:
     def keep_if_verified(match: re.Match[str]) -> str:
         page = int(match.group(1))
         chunk_id = match.group(2).strip()
-        return match.group(0) if counts[page, chunk_id] == 1 else ""
+        if counts[page, chunk_id] != 1:
+            return ""
+        if re.search(r"[\u0900-\u097F]", match.group(0)):
+            return f"[page {page}, chunk {chunk_id}]"
+        return match.group(0)
 
     return _CITATION.sub(keep_if_verified, answer)
 
