@@ -236,3 +236,12 @@ def test_reranker_uses_injected_cross_encoder_and_preserves_chunk_identity():
             return [0.1, 0.9]
 
     assert rerank("question", [first, second], limit=1, model=FakeCrossEncoder()) == [second]
+
+
+def test_multilingual_reranking_retains_hybrid_leader_and_reranks_remaining_slots():
+    from app.pipeline.query.retriever import RetrievedChunk
+
+    hits = [RetrievedChunk(i, f"p{i}-c0", DOCUMENT_ID, f"text {i}", 1/i) for i in range(1, 6)]
+    model = SimpleNamespace(predict=lambda pairs: [0.05, 0.2, 0.7, 0.1, 0.8])
+    assert rerank("झील", hits, 3, model=model, language="hi") == [hits[0], hits[4], hits[2]]
+    assert rerank("lake", hits, 3, model=model, language="en") == [hits[4], hits[2], hits[1]]

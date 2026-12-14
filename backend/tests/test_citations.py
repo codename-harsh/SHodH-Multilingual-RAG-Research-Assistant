@@ -10,6 +10,7 @@ def test_citations_exclude_uncited_duplicate_and_ambiguous_passages():
                {"page": 2, "chunk_id": "c", "text": "C"}]
     answer = "[page 1, chunk a] [page 1, chunk a] [page 1, chunk b] [page 9, chunk z]"
     assert verified_citations(answer, context) == [{"page": 1, "chunk_id": "a", "text_snippet": "A"}]
+    assert "chunk b" not in remove_unverified_citations(answer, context)
 
 
 def test_unverified_inline_citations_are_removed():

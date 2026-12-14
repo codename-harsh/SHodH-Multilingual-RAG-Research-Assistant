@@ -172,7 +172,7 @@ The retrieval stage gets 20 dense and 20 BM25 candidates. Each score family is n
 
 `fused = alpha * dense + (1 - alpha) * sparse`
 
-The default `alpha` is 0.7. The fused top 20 are passed to the local cross-encoder, which keeps the top 4 for generation.
+The default `alpha` is 0.7. The local cross-encoder ranks up to 20 hybrid matches for four context slots. For detected non-English questions, the first slot preserves the top multilingual hybrid result because the English reranker can demote cross-language matches.
 
 The generation prompt requires:
 

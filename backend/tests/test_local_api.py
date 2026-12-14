@@ -303,7 +303,8 @@ def test_multilingual_query_uses_injected_components_and_logs_retrieved_context(
             calls["generation"] = (question, context, language)
             return "La conclusión está respaldada [page 2, chunk p2-c0]."
 
-    def fake_reranker(question, chunks, limit):
+    def fake_reranker(question, chunks, limit, *, language):
+        assert language == "es"
         calls["rerank"] = (question, chunks, limit)
         return [selected]
 

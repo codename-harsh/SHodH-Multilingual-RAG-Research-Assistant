@@ -52,7 +52,9 @@ async def query(
         retrieved = await asyncio.to_thread(
             retriever.retrieve, dense, payload.question, payload.doc_id, payload.language, 20,
         )
-        final_chunks = await asyncio.to_thread(rerank_chunks, payload.question, retrieved, 4)
+        final_chunks = await asyncio.to_thread(
+            rerank_chunks, payload.question, retrieved, 4, language=detected_language,
+        )
     except Exception as exc:
         raise HTTPException(503, "Search is unavailable. Check the index and embedding service.") from exc
     if not final_chunks:
