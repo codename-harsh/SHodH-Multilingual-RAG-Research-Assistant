@@ -11,6 +11,8 @@ RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir --def
 WORKDIR /app
 COPY backend/pyproject.toml backend/poetry.lock* ./
 RUN poetry install --only main,reranking,evaluation --no-root
+# The build tools require a different filelock release than the application.
+RUN pip uninstall -y poetry virtualenv && pip check
 
 COPY backend/app ./app
 COPY evaluation ./evaluation
