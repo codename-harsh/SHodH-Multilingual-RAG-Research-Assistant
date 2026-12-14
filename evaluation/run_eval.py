@@ -59,14 +59,14 @@ def ragas_scores(rows: list[dict]) -> list[dict]:
 
     evaluator_llm = LangchainLLMWrapper(
         ChatGoogleGenerativeAI(
-            model=os.getenv("GEMINI_EVAL_MODEL", "gemini-2.0-flash"),
+            model=os.getenv("GEMINI_EVAL_MODEL", "gemini-3.1-flash-lite"),
             google_api_key=os.environ["GEMINI_API_KEY"],
             temperature=0.0,
         )
     )
     evaluator_embeddings = LangchainEmbeddingsWrapper(
         GoogleGenerativeAIEmbeddings(
-            model=os.getenv("GEMINI_EVAL_EMBED_MODEL", "models/text-embedding-004"),
+            model=os.getenv("GEMINI_EVAL_EMBED_MODEL", "models/gemini-embedding-001"),
             google_api_key=os.environ["GEMINI_API_KEY"],
         )
     )

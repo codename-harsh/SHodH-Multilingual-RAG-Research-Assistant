@@ -58,7 +58,7 @@ class HybridRetriever:
 
         dense_scores = {str(hit.id): hit.score for hit in dense_hits}
         sparse_scores = {str(hit.id): hit.score for hit in sparse_hits}
-        ids = set(dense_scores) | set(sparse_scores)
+        ids = dict.fromkeys([*dense_scores, *sparse_scores])
 
         def normalize(scores: dict[str, float]) -> dict[str, float]:
             if not scores:

@@ -14,3 +14,18 @@ def remove_unverified_citations(answer: str, chunks: list[dict]) -> str:
         return match.group(0) if (page, chunk_id) in allowed else ""
 
     return _CITATION.sub(keep_if_verified, answer)
+
+
+def verified_citations(answer: str, context: list[dict]) -> list[dict]:
+    """Return unique, unambiguous evidence in first mention order."""
+    index = {}
+    for chunk in context:
+        key = (chunk["page"], chunk["chunk_id"])
+        index[key] = None if key in index else chunk
+    citations = []
+    for match in _CITATION.finditer(answer):
+        key = (int(match[1]), match[2].strip())
+        chunk = index.pop(key, None)
+        if chunk:
+            citations.append({"page": key[0], "chunk_id": key[1], "text_snippet": chunk["text"]})
+    return citations

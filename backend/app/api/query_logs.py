@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
+from app.pipeline.llm.citations import verified_citations
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,7 +11,7 @@ router = APIRouter(dependencies=[Depends(require_api_key)], tags=["query history
 
 
 @router.get("/query_logs")
-async def query_logs(limit: int = 30, db: AsyncSession = Depends(get_db)):
+async def query_logs(limit: int = Query(30, ge=1, le=100), db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(QueryLog).order_by(QueryLog.created_at.desc()).limit(min(limit, 100)))
     return [
         {
@@ -19,6 +20,10 @@ async def query_logs(limit: int = 30, db: AsyncSession = Depends(get_db)):
             "doc_id": str(row.doc_id) if row.doc_id else None,
             "detected_language": row.detected_language,
             "answer": row.final_answer,
+            "citations": verified_citations(
+                row.final_answer,
+                [c for c in row.retrieved_chunks if c.get("context_rank") is not None],
+            ),
             "latency_ms": row.latency_ms,
             "created_at": row.created_at.isoformat(),
         }

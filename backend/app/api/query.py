@@ -3,12 +3,12 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from langdetect import detect
 from langdetect.lang_detect_exception import LangDetectException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
+from app.pipeline.llm.citations import remove_unverified_citations, verified_citations
 from app.core.auth import require_api_key
 from app.api.dependencies import (
     get_chunk_reranker,
@@ -37,28 +37,37 @@ async def query(
         detected_language = detect(payload.question)
     except LangDetectException:
         detected_language = None
-    dense = await asyncio.to_thread(embedder.embed, payload.question)
-    retrieved = await asyncio.to_thread(
-        retriever.retrieve,
-        dense,
-        payload.question,
-        payload.doc_id,
-        payload.language,
-        20,
-    )
-    final_chunks = await asyncio.to_thread(rerank_chunks, payload.question, retrieved, 4)
+    try:
+        dense = await asyncio.to_thread(embedder.embed, payload.question)
+        retrieved = await asyncio.to_thread(
+            retriever.retrieve, dense, payload.question, payload.doc_id, payload.language, 20,
+        )
+        final_chunks = await asyncio.to_thread(rerank_chunks, payload.question, retrieved, 4)
+    except Exception as exc:
+        raise HTTPException(503, "Search is unavailable. Check the index and embedding service.") from exc
+    if not final_chunks:
+        raise HTTPException(404, "No indexed passages found for this search.")
     context = [
         {"page": chunk.page, "chunk_id": chunk.chunk_id, "text": chunk.text}
         for chunk in final_chunks
     ]
-    answer = await asyncio.to_thread(generator.generate, payload.question, context, detected_language)
+    try:
+        answer = await asyncio.to_thread(generator.generate, payload.question, context, detected_language)
+    except Exception as exc:
+        raise HTTPException(503, "Gemini could not answer. Please retry in a moment.") from exc
+    answer = remove_unverified_citations(answer, context).strip()
+    if not answer:
+        raise HTTPException(502, "No verified answer was returned. Try rephrasing your question.")
+    ranks = {(c.doc_id, c.chunk_id): i for i, c in enumerate(final_chunks)}
     latency_ms = round((time.perf_counter() - started) * 1000, 2)
 
     db.add(QueryLog(
         question=payload.question,
         doc_id=payload.doc_id,
         detected_language=detected_language,
-        retrieved_chunks=[{"page": c.page, "chunk_id": c.chunk_id, "text": c.text, "score": c.score} for c in retrieved],
+        retrieved_chunks=[{"page": c.page, "chunk_id": c.chunk_id, "doc_id": str(c.doc_id),
+                           "text": c.text, "score": c.score,
+                           "context_rank": ranks.get((c.doc_id, c.chunk_id))} for c in retrieved],
         final_answer=answer,
         latency_ms=latency_ms,
     ))
@@ -66,7 +75,7 @@ async def query(
 
     return QueryResponse(
         answer=answer,
-        citations=[Citation(page=c.page, chunk_id=c.chunk_id, text_snippet=c.text[:300]) for c in final_chunks],
+        citations=verified_citations(answer, context),
         model=generator.model,
         latency_ms=latency_ms,
         detected_language=detected_language,

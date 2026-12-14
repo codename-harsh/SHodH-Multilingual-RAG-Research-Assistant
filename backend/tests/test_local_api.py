@@ -337,6 +337,10 @@ def test_multilingual_query_uses_injected_components_and_logs_retrieved_context(
     assert history.status_code == 200
     assert history.json()[0]["question"] == "¿Cuál es la conclusión principal del estudio?"
     assert history.json()[0]["answer"] == result["answer"]
+    assert history.json()[0]["citations"] == result["citations"]
+    assert query_log.retrieved_chunks[0]["context_rank"] is None
+    assert query_log.retrieved_chunks[1]["context_rank"] == 0
+    assert query_log.retrieved_chunks[1]["doc_id"] == str(doc_id)
 
 
 def test_query_without_cohere_key_returns_clear_service_unavailable(local_client, monkeypatch):

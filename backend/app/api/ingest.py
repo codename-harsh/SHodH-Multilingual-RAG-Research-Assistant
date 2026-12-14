@@ -109,7 +109,9 @@ async def ingest_status(
     result = result_factory(job_id)
     error = None
     if result.failed():
-        error = str(result.result)
+        error = "Indexing failed. Check that the PDF contains selectable text and try again."
+        if str(result.result) == "No extractable text was found in the PDF":
+            error = "No selectable text found. Run OCR on scanned pages before uploading."
 
     return IngestStatus(
         job_id=job_id,

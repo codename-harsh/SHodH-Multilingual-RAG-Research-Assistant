@@ -93,7 +93,7 @@ services:
       resources:
         limits:
           cpus: "1.0"
-          memory: "1G"
+          memory: "3G"
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -111,11 +111,11 @@ services:
       COHERE_API_KEY: ${COHERE_API_KEY:-}
       COHERE_EMBED_MODEL: ${COHERE_EMBED_MODEL:-embed-multilingual-v3.0}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
       SHODH_API_KEY: ${SHODH_API_KEY:-}
       SHODH_API_URL: ${SHODH_API_URL:-http://localhost:8000}
-      GEMINI_EVAL_MODEL: ${GEMINI_EVAL_MODEL:-gemini-2.0-flash}
-      GEMINI_EVAL_EMBED_MODEL: ${GEMINI_EVAL_EMBED_MODEL:-models/text-embedding-004}
+      GEMINI_EVAL_MODEL: ${GEMINI_EVAL_MODEL:-gemini-3.1-flash-lite}
+      GEMINI_EVAL_EMBED_MODEL: ${GEMINI_EVAL_EMBED_MODEL:-models/gemini-embedding-001}
       APP_ENV: ${APP_ENV:-development}
       PORT: 8000
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
@@ -134,6 +134,8 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - uploads:/data/uploads
+      - reranker_cache:/root/.cache/huggingface
+      - sparse_cache:/tmp/fastembed_cache
     depends_on:
       postgres:
         condition: service_healthy
@@ -199,6 +201,8 @@ services:
         condition: service_healthy
     volumes:
       - uploads:/data/uploads
+      - worker_sparse_cache:/tmp/fastembed_cache
+      - tokenizer_cache:/tmp/data-gym-cache
     networks: [shodh]
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.workers.celery_app.celery_app inspect ping --timeout=5 | python -c \"import sys; sys.exit(0 if 'pong' in sys.stdin.read() else 1)\""]
@@ -245,6 +249,10 @@ networks:
     driver: bridge
 
 volumes:
+  reranker_cache:
+  sparse_cache:
+  worker_sparse_cache:
+  tokenizer_cache:
   qdrant_data:
   postgres_data:
   redis_data:

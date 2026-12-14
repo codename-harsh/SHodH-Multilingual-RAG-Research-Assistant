@@ -21,9 +21,9 @@ class Settings(BaseSettings):
     cohere_api_key: str = ""
     cohere_embed_model: str = "embed-multilingual-v3.0"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.0-flash"
-    gemini_eval_model: str = "gemini-2.0-flash"
-    gemini_eval_embed_model: str = "models/text-embedding-004"
+    gemini_model: str = "gemini-3.1-flash-lite"
+    gemini_eval_model: str = "gemini-3.1-flash-lite"
+    gemini_eval_embed_model: str = "models/gemini-embedding-001"
     shodh_api_key: str = ""
     shodh_api_url: str = "http://localhost:8000"
     chunk_size: int = Field(default=512, gt=0)

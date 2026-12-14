@@ -65,7 +65,7 @@ async def test_ingestion_worker_runs_pipeline_and_cleans_upload(tmp_path, monkey
 
     monkeypatch.setattr(ingestion, "SessionLocal", _fake_session_factory(document))
     monkeypatch.setattr(ingestion, "extract_pdf_pages", lambda path: [PageText(1, "texto"), PageText(2, "more")])
-    monkeypatch.setattr(ingestion, "chunk_pages", lambda pages: chunks)
+    monkeypatch.setattr(ingestion, "chunk_pages", lambda pages, size, overlap: chunks)
     monkeypatch.setattr(ingestion, "CohereEmbedder", FakeEmbedder)
     monkeypatch.setattr(ingestion, "QdrantDocumentStore", lambda: store)
 
@@ -89,7 +89,7 @@ async def test_missing_cohere_key_marks_job_failed_and_removes_upload(tmp_path, 
 
     monkeypatch.setattr(ingestion, "SessionLocal", _fake_session_factory(document))
     monkeypatch.setattr(ingestion, "extract_pdf_pages", lambda path: [PageText(1, "texto")])
-    monkeypatch.setattr(ingestion, "chunk_pages", lambda pages: [Chunk(1, "p1-c0", "texto")])
+    monkeypatch.setattr(ingestion, "chunk_pages", lambda pages, size, overlap: [Chunk(1, "p1-c0", "texto")])
     monkeypatch.setattr(
         ingestion,
         "CohereEmbedder",

@@ -1,5 +1,7 @@
 """Lazy factories used by API routes and replaceable in credential-free tests."""
 
+from functools import lru_cache
+
 from fastapi import HTTPException
 
 
@@ -12,6 +14,7 @@ def get_query_embedder():
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
+@lru_cache(maxsize=1)
 def get_hybrid_retriever():
     from app.pipeline.query.retriever import HybridRetriever
 
