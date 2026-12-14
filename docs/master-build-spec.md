@@ -50,7 +50,7 @@ English and Hindi queries over the same corpus should retrieve relevant evidence
 
 ## 5. Evaluation
 
-`evaluation/golden_dataset/questions.json` contains 15 editable starter examples using the required schema. `evaluation/run_eval.py` calls the live `/query` endpoint, collects the full retrieved contexts, and evaluates faithfulness, answer relevancy, context precision, and context recall with RAGAS.
+`evaluation/golden_dataset/questions.json` contains two reference questions for the Alpine Lakes sample. A separate 15-row template supports a larger study. `evaluation/run_eval.py` calls the live `/query` endpoint, collects the full retrieved contexts, and evaluates faithfulness, answer relevancy, context precision, and context recall with RAGAS.
 
 Reports are emitted as JSON and HTML and grouped by language and document type where document-type metadata is available. The evaluator uses Gemini rather than introducing a hidden second provider.
 

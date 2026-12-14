@@ -6,25 +6,25 @@
 
 **0:15–0:35 — Upload**
 
-Open Upload. Drop in a PDF. Show the upload progress, then the ingestion status changing from processing to complete.
+On Ask, choose Try sample PDF. In Browser search, the PDF stays on this device. For the multilingual demo, start in AI answers on the connected local stack and wait for indexing.
 
 **0:35–0:50 — Corpus**
 
-Open Documents. Show the filename, indexed chunk count, timestamp, and document ID.
+Open Library. Select Alpine Lakes.pdf.
 
 **0:50–1:20 — Ask**
 
-Open Chat. Select the document and ask an English question. Expand a citation card and show the page number, chunk ID, and supporting snippet.
+Ask “What is a thermocline?” Click p. 2 and show the page number, chunk ID and supporting passage.
 
-Ask the same question in Hindi. Point out that the system detects the language and answers in that language while retrieving from the same multilingual corpus.
+In AI answers, ask “झील के पानी की पारदर्शिता कैसे मापते हैं?” and compare the Hindi response with the Secchi disk passage on page 3. Browser search matches keywords in the original language.
 
 **1:20–1:40 — History**
 
-Open the query history sidebar. Show that previous questions and answers remain attached to the document context.
+Open History. Select a question and refresh to show the saved answer and sources.
 
 **1:40–1:55 — Evaluation**
 
-Open Evaluation. Trigger the golden-set run and show per-language RAGAS metrics plus the comparison chart.
+For a connected demo, show a completed evaluation report. Run it before presenting since it uses provider quota and can take several minutes. Two questions demonstrate the workflow and cannot establish overall accuracy.
 
 **1:55–2:00 — Close**
 

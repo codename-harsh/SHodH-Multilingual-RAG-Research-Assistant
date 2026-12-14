@@ -16,7 +16,7 @@ Documents are parsed page-by-page with PyMuPDF and split into approximately 512-
 
 ### 2.2 Dataset
 
-The project includes a 15-entry starter golden dataset covering English and Hindi queries. Each entry records the expected answer and relevant chunk IDs. The dataset is intentionally editable so additional documents and languages can be added without changing the evaluation runner.
+The repository includes a two-question English and Hindi smoke test on the sample PDF and a separate 15-entry template for a broader study. Each reference records the expected answer and relevant chunk IDs.
 
 ### 2.3 Metrics
 

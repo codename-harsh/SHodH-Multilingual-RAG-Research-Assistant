@@ -90,7 +90,7 @@ curl http://localhost:8000/ready
 
 Open `http://localhost:3000` for the application.
 
-The local stack does not need Cohere or Gemini keys to start. PDF ingestion requires `COHERE_API_KEY`; grounded queries require both `COHERE_API_KEY` and `GEMINI_API_KEY`. The first query also downloads the local Cross-Encoder model and therefore needs access to the model host. The checked-in evaluation dataset intentionally contains placeholders, so `/evaluate` reports that it is not runnable until real document IDs, expected answers, and relevant chunk IDs are supplied. No scores are generated from placeholder data.
+The local stack starts without provider keys. AI ingestion requires `COHERE_API_KEY`. Grounded queries need both `COHERE_API_KEY` and `GEMINI_API_KEY`. The first query downloads the local Cross-Encoder model and needs access to the model host. Index the sample PDF in AI mode before running the included evaluation.
 
 For PowerShell, create the environment file with `Copy-Item .env.example .env`; on macOS/Linux use `cp .env.example .env`. In both cases the intended startup command is `docker compose up --build` from the repository root.
 
@@ -183,15 +183,15 @@ The generation prompt requires:
 
 ## Evaluation
 
-Starter data lives in `evaluation/golden_dataset/questions.json`.
+The two reference questions in `evaluation/golden_dataset/questions.json` exercise English and Hindi on the bundled Alpine Lakes PDF. This is a smoke test. For a broader benchmark, fill in `template.json` with reviewed answers and source IDs and replace `questions.json`.
 
-Replace the 15 sample placeholders with real document IDs, expected answers, and relevant chunk IDs. Then run:
+In **AI answers**, click **Try sample PDF** once and wait for indexing. Choose **Evaluation** and **Run evaluation**, or use the following command with the local stack running. Both consume provider quota.
 
 ```bash
-python evaluation/run_eval.py
+docker compose exec backend python -m evaluation.run_eval
 ```
 
-Reports are written to:
+Reports are written inside the backend container. Copy them out before recreating it with `docker compose cp backend:/app/evaluation/reports ./evaluation/`.
 
 - `evaluation/reports/latest.json`
 - `evaluation/reports/latest.html`

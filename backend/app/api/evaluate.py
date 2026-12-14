@@ -1,9 +1,12 @@
 import asyncio
+from contextlib import closing
+import hashlib
 import json
 import logging
 import os
 from pathlib import Path
 import sys
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -12,6 +15,35 @@ from app.core.config import get_settings
 
 router = APIRouter(dependencies=[Depends(require_api_key)], tags=["evaluation"])
 logger = logging.getLogger(__name__)
+_running = asyncio.Lock()
+_sample_hashes = {
+    "p1-c0": "e55ce87fef54a7d0ec2a188037940c86b7ce544eea0d871eb556c4706c249598",
+    "p2-c0": "c4bbef01abd5dd4f0d627d268fe202b76ba45a4e4e1e89ab0a3986e54b023d3e",
+    "p3-c0": "efc474975630c12e3635625b919708002563725d8aad0bab0705a53b91d2b9e5",
+}
+
+
+def find_sample(documents: list[dict]) -> str | None:
+    from qdrant_client import QdrantClient, models
+
+    candidates = [doc["id"] for doc in documents if doc["filename"] == "Alpine Lakes.pdf"
+                  and doc["status"] == "complete" and doc["n_chunks"] == 3]
+    if not candidates:
+        return None
+    settings = get_settings()
+    with closing(QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key or None, timeout=5)) as client:
+        for doc_id in candidates:
+            points, _ = client.scroll(
+                collection_name=settings.qdrant_collection,
+                scroll_filter=models.Filter(must=[
+                    models.FieldCondition(key="doc_id", match=models.MatchValue(value=doc_id))
+                ]), limit=4, with_payload=True, with_vectors=False,
+            )
+            hashes = {p.payload["chunk_id"]: hashlib.sha256(p.payload["text"].encode()).hexdigest()
+                      for p in points}
+            if len(points) == 3 and hashes == _sample_hashes:
+                return doc_id
+    return None
 
 
 def _evaluation_dir() -> Path:
@@ -22,7 +54,7 @@ def _evaluation_dir() -> Path:
     raise HTTPException(status_code=503, detail="Evaluation files are not installed")
 
 
-def _validate_evaluation_inputs(evaluation_dir: Path) -> None:
+def _validate_evaluation_inputs(evaluation_dir: Path) -> list[dict]:
     golden_path = evaluation_dir / "golden_dataset" / "questions.json"
     try:
         entries = json.loads(golden_path.read_text(encoding="utf-8"))
@@ -45,14 +77,32 @@ def _validate_evaluation_inputs(evaluation_dir: Path) -> None:
             status_code=503,
             detail=f"Evaluation requires configured provider credentials: {', '.join(missing)}",
         )
+    return entries
 
 
 @router.post("/evaluate")
 async def evaluate():
+    if _running.locked():
+        raise HTTPException(409, "An evaluation is already running.")
+    async with _running:
+        return await _run()
+
+
+async def _run():
     evaluation_dir = _evaluation_dir()
-    _validate_evaluation_inputs(evaluation_dir)
+    entries = _validate_evaluation_inputs(evaluation_dir)
     settings = get_settings()
     environment = os.environ.copy()
+    if any(entry.get("doc_id") == "sample:alpine-lakes" for entry in entries):
+        from app.api.documents import list_documents
+        from app.db.session import SessionLocal
+
+        async with SessionLocal() as db:
+            documents = await list_documents(db)
+        doc_id = await asyncio.to_thread(find_sample, documents)
+        if not doc_id:
+            raise HTTPException(409, "In AI answers, open Try sample PDF and wait for indexing, then run evaluation again.")
+        environment["SHODH_SAMPLE_ID"] = str(UUID(doc_id))
     environment.update({
         "COHERE_API_KEY": settings.cohere_api_key,
         "GEMINI_API_KEY": settings.gemini_api_key,
@@ -76,7 +126,7 @@ async def evaluate():
             await proc.communicate()
             raise HTTPException(status_code=504, detail="Evaluation timed out after 15 minutes") from exc
         if proc.returncode != 0:
-            logger.error("Evaluation process failed: %s", stderr.decode(errors="replace")[-4000:])
+            logger.error("Evaluation process failed with exit code %s", proc.returncode)
             raise HTTPException(status_code=502, detail="Evaluation failed; inspect backend logs for details")
         report = evaluation_dir / "reports" / "latest.json"
         return json.loads(report.read_text(encoding="utf-8"))
