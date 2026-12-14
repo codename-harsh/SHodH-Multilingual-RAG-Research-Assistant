@@ -1,4 +1,4 @@
-"""Run the Shodh golden-set evaluation against the live API."""
+"""Run the ANVYRITH golden-set evaluation against the live API."""
 
 from __future__ import annotations
 
@@ -148,9 +148,9 @@ def write_report(report: dict) -> None:
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     (REPORT_DIR / "latest.json").write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
     template = Template("""
-<!doctype html><html><head><meta charset="utf-8"><title>Shodh Evaluation</title>
+<!doctype html><html><head><meta charset="utf-8"><title>ANVYRITH Evaluation</title>
 <style>body{font:14px system-ui;max-width:1100px;margin:40px auto;padding:0 20px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:10px;text-align:left}th{background:#f5f5f5}</style>
-</head><body><h1>Shodh Evaluation</h1><table><tr><th>Language</th><th>Faithfulness</th><th>Answer relevancy</th><th>Context precision</th><th>Context recall</th></tr>
+</head><body><h1>ANVYRITH Evaluation</h1><table><tr><th>Language</th><th>Faithfulness</th><th>Answer relevancy</th><th>Context precision</th><th>Context recall</th></tr>
 {% for lang, scores in by_language.items() %}<tr><td>{{ lang|e }}</td>{% for key in metrics %}<td>{{ '%.3f'|format(scores[key]) if scores[key] is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</table></body></html>
 """)
     (REPORT_DIR / "latest.html").write_text(template.render(by_language=report["by_language"], metrics=["faithfulness", "answer_relevancy", "context_precision", "context_recall"]), encoding="utf-8")

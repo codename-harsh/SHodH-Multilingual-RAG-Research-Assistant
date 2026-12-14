@@ -19,7 +19,7 @@ if settings.app_env.lower() in {"production", "prod"} and not settings.shodh_api
     raise RuntimeError("SHODH_API_KEY must be configured in production")
 
 app = FastAPI(
-    title="Shodh API",
+    title="ANVYRITH API",
     version="0.1.0",
     description="Multilingual RAG research assistant API.",
 )

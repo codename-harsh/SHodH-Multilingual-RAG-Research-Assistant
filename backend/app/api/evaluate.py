@@ -17,6 +17,12 @@ router = APIRouter(dependencies=[Depends(require_api_key)], tags=["evaluation"])
 logger = logging.getLogger(__name__)
 _running = asyncio.Lock()
 _sample_hashes = {
+    "p1-c0": "c1365da92eb1f3eb9be6b48a5ac3748ec3e446689eee75853cda22187361e547",
+    "p2-c0": "706ec7b66f519ab3792315016766b2fcb1ecfc1e4c4eb3ec6e3ecdb2d7c3d3b1",
+    "p3-c0": "ac34880da8db44199b7c420aef5dbafeb36d09dd9f9506e0e5c956330ada8381",
+}
+# Previously indexed copies of the original field guide.
+_legacy_sample_hashes = {
     "p1-c0": "e55ce87fef54a7d0ec2a188037940c86b7ce544eea0d871eb556c4706c249598",
     "p2-c0": "c4bbef01abd5dd4f0d627d268fe202b76ba45a4e4e1e89ab0a3986e54b023d3e",
     "p3-c0": "efc474975630c12e3635625b919708002563725d8aad0bab0705a53b91d2b9e5",
@@ -41,7 +47,7 @@ def find_sample(documents: list[dict]) -> str | None:
             )
             hashes = {p.payload["chunk_id"]: hashlib.sha256(p.payload["text"].encode()).hexdigest()
                       for p in points}
-            if len(points) == 3 and hashes == _sample_hashes:
+            if len(points) == 3 and hashes in (_sample_hashes, _legacy_sample_hashes):
                 return doc_id
     return None
 
@@ -101,7 +107,7 @@ async def _run():
             documents = await list_documents(db)
         doc_id = await asyncio.to_thread(find_sample, documents)
         if not doc_id:
-            raise HTTPException(409, "In AI answers, open Try sample PDF and wait for indexing, then run evaluation again.")
+            raise HTTPException(409, "In the shared index, open Try sample PDF and wait for indexing, then run evaluation again.")
         environment["SHODH_SAMPLE_ID"] = str(UUID(doc_id))
     environment.update({
         "COHERE_API_KEY": settings.cohere_api_key,
