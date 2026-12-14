@@ -1,6 +1,6 @@
-# Shodh Master Build Specification
+# ANVYRITH Master Build Specification
 
-This document is the consolidated implementation brief for the complete Shodh system. It supersedes the original nine prompts where a later requirement requires an earlier architectural change.
+This document is the consolidated implementation brief for the complete ANVYRITH system. It supersedes the original nine prompts where a later requirement requires an earlier architectural change.
 
 ## 1. Foundation and infrastructure
 

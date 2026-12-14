@@ -2,7 +2,7 @@
 
 For the free browser demo, deploy only the Next.js project with root directory `frontend`. Leave the API URL unset. Try the bundled PDF and open its citations. The instructions below are for optional hosted AI with paid infrastructure.
 
-Shodh runs as separate services. Vercel hosts the Next.js interface. Render hosts FastAPI, the Celery worker, PostgreSQL, and Redis-compatible Key Value. Qdrant Cloud stores vectors, and an S3-compatible bucket stores PDFs shared between the API and worker.
+ANVYRITH runs as separate services. Vercel hosts the Next.js interface. Render hosts FastAPI, the Celery worker, PostgreSQL, and Redis-compatible Key Value. Qdrant Cloud stores vectors, and an S3-compatible bucket stores PDFs shared between the API and worker.
 
 This is a controlled demo deployment. `SHODH_API_KEY` is a shared access gate, not user accounts or tenant isolation. Do not upload private documents. A public multi-user launch still needs real authentication, per-user document ownership, rate limiting, and operational monitoring.
 
@@ -20,7 +20,7 @@ git add .env.example README.md render.yaml docs/deployment-vercel-render.md `
   backend/Dockerfile backend/app backend/tests/test_config.py backend/tests/test_upload_storage.py `
   backend/poetry.lock backend/pyproject.toml backend/entrypoint.sh `
   docker-compose.yml frontend/app/chat/page.tsx frontend/.dockerignore
-git commit -m "Prepare Shodh for hosted deployment"
+git commit -m "Prepare ANVYRITH for hosted deployment"
 git push -u origin codex/shodh-audit
 ```
 
@@ -46,7 +46,7 @@ Open a pull request from `codex/shodh-audit` into `main` and merge it after CI p
 
 1. In Render, choose **New → Blueprint** and select this repository's merged `main` branch.
 2. Review the `render.yaml` resources: PostgreSQL, private Key Value, API web service, and Celery worker. These managed services have paid compute/storage charges; select the sizes shown in the Blueprint or larger if required by workload.
-3. When prompted, enter the rotated Cohere and Gemini keys; Qdrant URL and key; the new Shodh shared demo key; the Vercel production origin for `CORS_ORIGINS` (for example `https://your-project.vercel.app`); and the bucket name, endpoint, region, access key, and secret key. Enter the same storage settings for the API and worker.
+3. When prompted, enter the rotated Cohere and Gemini keys; Qdrant URL and key; the new ANVYRITH shared demo key; the Vercel production origin for `CORS_ORIGINS` (for example `https://your-project.vercel.app`); and the bucket name, endpoint, region, access key, and secret key. Enter the same storage settings for the API and worker.
 4. Let the API and worker deploy. The API startup runs Alembic migrations. Wait until the API health check is green.
 5. Copy the actual public API URL from the Render API service dashboard. Verify `https://<actual-api-host>/health` returns `{"status":"ok",...}` and `/ready` returns HTTP 200 with all three checks `ok`.
 

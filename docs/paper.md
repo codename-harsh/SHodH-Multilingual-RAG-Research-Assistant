@@ -2,11 +2,11 @@
 
 ## Abstract
 
-This paper evaluates Shodh, a multilingual retrieval-augmented generation system combining multilingual dense embeddings, BM25 sparse retrieval, score fusion, local cross-encoder reranking, and citation-constrained generation. The evaluation measures faithfulness, answer relevancy, context precision, and context recall across languages. Results are generated directly from the project's golden dataset so that reported values remain coupled to the evaluated system configuration.
+This paper evaluates ANVYRITH, a multilingual retrieval-augmented generation system combining multilingual dense embeddings, BM25 sparse retrieval, score fusion, local cross-encoder reranking, and citation-constrained generation. The evaluation measures faithfulness, answer relevancy, context precision, and context recall across languages. Results are generated directly from the project's golden dataset so that reported values remain coupled to the evaluated system configuration.
 
 ## 1. Introduction
 
-Retrieval-augmented generation can reduce unsupported generation by grounding language models in an external document corpus. Multilingual systems add a second challenge: retrieval quality must remain useful when the language of a query differs from the language or vocabulary distribution of the source material. Shodh addresses this with multilingual embeddings and a hybrid dense/sparse retrieval stage.
+Retrieval-augmented generation can reduce unsupported generation by grounding language models in an external document corpus. Multilingual systems add a second challenge: retrieval quality must remain useful when the language of a query differs from the language or vocabulary distribution of the source material. ANVYRITH addresses this with multilingual embeddings and a hybrid dense/sparse retrieval stage.
 
 ## 2. Methodology
 
@@ -42,7 +42,7 @@ The evaluation should be interpreted with the size and composition of the golden
 
 ## 5. Conclusion
 
-Shodh provides an inspectable multilingual RAG pipeline in which ingestion, retrieval, reranking, generation, and evaluation are separately testable. The final paper should replace the results placeholders with the output of the current golden dataset and report the dense-only ablation before submission.
+ANVYRITH provides an inspectable multilingual RAG pipeline in which ingestion, retrieval, reranking, generation, and evaluation are separately testable. The final paper should replace the results placeholders with the output of the current golden dataset and report the dense-only ablation before submission.
 
 ## References
 

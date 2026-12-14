@@ -1,4 +1,4 @@
-# Shodh landscape
+# ANVYRITH landscape
 
 Built-in ImageGen prompt for `frontend/public/dusk.webp`
 

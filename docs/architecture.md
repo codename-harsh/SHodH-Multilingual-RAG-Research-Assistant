@@ -1,8 +1,8 @@
-# Shodh Architecture
+# ANVYRITH Architecture
 
 ## System boundary
 
-Shodh is split into four layers: ingestion, retrieval, generation, and product/evaluation surfaces.
+ANVYRITH is split into four layers: ingestion, retrieval, generation, and product/evaluation surfaces.
 
 ```mermaid
 flowchart LR

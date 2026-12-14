@@ -1,24 +1,26 @@
-# Shodh
+# ANVYRITH
 
 > **Evidence-first multilingual RAG.**
 
-Shodh is a production-minded research assistant for asking grounded questions over multilingual documents. It combines page-aware ingestion, multilingual dense embeddings, BM25 sparse retrieval, hybrid score fusion, local cross-encoder reranking, citation-constrained generation, and RAGAS evaluation.
+ANVYRITH combines a personal document studio with an optional shared FastAPI research index. The two workspaces store data separately.
 
-## Try the workspace
+## Try the personal studio
 
-Open **Try sample PDF** and select **Why are some lakes turquoise?** Click the page marker to read the source. History restores individual questions, answers and their saved evidence.
+Choose **Try sample PDF**, ask “What is a thermocline?” or “झील के पानी की पारदर्शिता कैसे मापते हैं?” and open a source marker. Choose **Summary**, **Revision chart**, or **Notes** to turn the same material into study aids. Use **Sources** to add up to three other documents already imported into this browser.
 
-- **Browser search** runs PDF.js and keyword search in the browser. The result is a selection of verbatim excerpts. Files and up to 60 recent answers are stored in IndexedDB for that origin and browser profile. Clearing site data removes them. Text PDFs up to 25 MB are supported. Scans need OCR first.
-- **AI answers** connects to the shared FastAPI workspace. Select the mode, enter the Shodh access key if configured and click **Connect to AI**. Select or upload a PDF in that workspace. Browser files are never sent automatically. The original file is discarded after ingestion, while extracted text, vectors and query logs persist. Queries are independent, without conversational memory.
-
-For a standalone Vercel demo use the `frontend` root with no provider secrets or API URL. Browser search and history work without Docker or a tunnel. For remote AI, configure a stable HTTPS `NEXT_PUBLIC_API_URL` and allow the exact site origin on FastAPI. Placeholder and temporary Quick Tunnel addresses are ignored. Rebuild after changing the URL.
+- Files, annotations, project labels and up to 60 recent answers live in IndexedDB, scoped to the current browser profile and domain. Clearing site data removes them. Export notes before switching devices or domains.
+- Personal AI uses a same-origin Next.js server function on Vercel. It needs no running PC, tunnel or shared API. Only selected text, questions, optional note context and requested visual pages go to the server and Gemini. Avoid confidential material. Switch to **On device** for local extraction and keyword search.
+- [Studio setup, limits and test procedure](docs/studio.md) covers personal AI, discovery, local OCR and export.
+- The optional **Shared index** accepts PDFs for asynchronous ingestion and retrieval with Cohere, Qdrant and Gemini. It persists extracted text, vectors and query logs. Existing SHODH configuration and database names remain compatible.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     User --> Next[Next.js 15]
-    Next --> API[FastAPI]
+    Next --> Local[Personal library in IndexedDB]
+    Next --> Studio[Next.js study API] --> Gemini[Gemini]
+    Next --> API[Optional shared FastAPI]
     API --> Ingest[/ingest/]
     API --> Query[/query/]
     Ingest --> Redis[(Redis)]
@@ -232,7 +234,7 @@ curl http://localhost:8000/ready
 
 Open `http://localhost:3000`. For AI mode set Cohere and Gemini credentials in the root `.env` and run `docker compose up -d backend worker`. The first AI request may take longer while models download. The model caches persist in Docker volumes.
 
-### Public demo: Vercel + Render
+### Optional shared infrastructure on Vercel and Render (may incur charges)
 
 The checked-in `render.yaml` describes a Render API, Celery worker, PostgreSQL database, and private Redis-compatible Key Value service. Qdrant Cloud and S3-compatible object storage are external managed services: configure their URLs and credentials in the Render environment group. PDFs use the bucket in hosted mode so the API and worker can run on separate machines. Local Docker Compose continues to use its shared local volume.
 
