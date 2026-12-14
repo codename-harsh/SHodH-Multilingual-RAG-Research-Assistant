@@ -30,7 +30,10 @@ class GeminiGenerator:
             f"[page {chunk['page']}, chunk {chunk['chunk_id']}]\n{chunk['text']}"
             for chunk in chunks
         )
-        language_instruction = f"Answer in {language}." if language else "Answer in the language of the question."
+        language_instruction = (
+            f"Language hint: {language or 'unknown'}. If the hint is incorrect, follow the actual question. "
+            "Preserve the direction of comparisons, quantities and negations when translating."
+        )
         prompt = (
             f"RETRIEVED CONTEXT:\n{context}\n\nUSER QUESTION ({language or 'detected automatically'}):\n{question}"
         )

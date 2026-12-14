@@ -1,10 +1,11 @@
 import asyncio
+import re
 import time
 from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from langdetect import detect
+from langdetect import DetectorFactory, detect
 from langdetect.lang_detect_exception import LangDetectException
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +19,19 @@ from app.api.dependencies import (
 )
 from app.db.session import get_db
 from app.models.query_log import QueryLog
-from app.schemas.query import Citation, QueryRequest, QueryResponse
+from app.schemas.query import QueryRequest, QueryResponse
+
+DetectorFactory.seed = 0
+
+
+def question_language(question: str) -> str | None:
+    # Short questions with uncommon nouns can confuse the statistical detector.
+    if re.match(r"^\s*(why|what|which|where|when|how|who|summari[sz]e|explain)\b", question, re.I):
+        return "en"
+    try:
+        return detect(question)
+    except LangDetectException:
+        return None
 
 router = APIRouter(dependencies=[Depends(require_api_key)], tags=["query"])
 
@@ -33,10 +46,7 @@ async def query(
     rerank_chunks: Callable = Depends(get_chunk_reranker),
 ):
     started = time.perf_counter()
-    try:
-        detected_language = detect(payload.question)
-    except LangDetectException:
-        detected_language = None
+    detected_language = question_language(payload.question)
     try:
         dense = await asyncio.to_thread(embedder.embed, payload.question)
         retrieved = await asyncio.to_thread(

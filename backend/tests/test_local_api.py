@@ -21,6 +21,13 @@ class FakeResult:
         return iter(self.rows)
 
 
+def test_short_question_language():
+    from app.api.query import question_language
+
+    assert question_language("Why are some lakes turquoise?") == "en"
+    assert question_language("झील का पानी नीला क्यों दिखता है?") == "hi"
+
+
 class FakeDB:
     def __init__(self):
         self.rows = []
