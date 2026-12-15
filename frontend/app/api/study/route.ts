@@ -99,13 +99,24 @@ export async function POST(req: Request) {
   } catch {
     return fail("Invalid request.");
   }
-  const { sources, question, job, prior = "", image = "" } = body || {};
+  const {
+    sources,
+    question,
+    job,
+    prior = "",
+    image = "",
+    webCount = 0,
+  } = body || {};
   if (
     typeof job !== "string" ||
     !Object.hasOwn(jobs, job) ||
     !Array.isArray(sources) ||
     !sources.length ||
     sources.length > 32 ||
+    !Number.isInteger(webCount) ||
+    webCount < 0 ||
+    webCount > Math.min(6, sources.length) ||
+    (webCount > 0 && job !== "chat") ||
     sources.some(
       (s) =>
         !s ||
@@ -132,6 +143,7 @@ export async function POST(req: Request) {
     method = "document excerpts";
   try {
     if (
+      !webCount &&
       route === "guest" &&
       ["chat", "verify", "viva"].includes(job) &&
       items.length > 1
@@ -175,7 +187,7 @@ export async function POST(req: Request) {
           prior,
           evidence: ids.map((i) => ({
             ref: "S" + (i + 1),
-            document: items[i].doc + 1,
+            document: i < webCount ? "web" : items[i].doc + 1,
             passage: items[i].text,
           })),
         }),
@@ -189,8 +201,8 @@ export async function POST(req: Request) {
         user.id,
         secret,
         job,
-        prompt(job as Job),
-        JSON.stringify(parts[0]),
+        prompt(job as Job, !!webCount),
+        (parts[0] as { text: string }).text,
         image,
         req.headers.get("x-model") || "",
       );
@@ -202,7 +214,9 @@ export async function POST(req: Request) {
         model +
           (streaming ? ":streamGenerateContent?alt=sse" : ":generateContent"),
         {
-          systemInstruction: { parts: [{ text: prompt(job as Job) }] },
+          systemInstruction: {
+            parts: [{ text: prompt(job as Job, !!webCount) }],
+          },
           contents: [{ role: "user", parts }],
           generationConfig: { temperature: 0.2, maxOutputTokens: 1800 },
         },

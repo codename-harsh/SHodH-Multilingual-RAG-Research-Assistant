@@ -43,14 +43,15 @@ export async function deviceAnswer(
   question: string,
   sources: { doc: number; text: string }[],
   prior: string,
+  webCount = 0,
 ) {
-  const instruction = prompt(job);
+  const instruction = prompt(job, !!webCount);
   const input = JSON.stringify({
     question,
     prior: prior.slice(-1600),
     evidence: sources.map((s, i) => ({
       ref: "S" + (i + 1),
-      document: s.doc + 1,
+      document: i < webCount ? "web" : s.doc + 1,
       passage: s.text.slice(0, 800),
     })),
   });

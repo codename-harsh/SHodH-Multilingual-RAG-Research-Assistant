@@ -2,11 +2,19 @@
 import { locationLabel } from "@/lib/research";
 import { Palette, Quiz, Tabs, Artifact } from "./tools";
 import { intent, selectChapter } from "@/lib/intent";
+import {
+  community,
+  publicLink,
+  suggestSearch,
+  webIntent,
+  type WebSource,
+} from "@/lib/web-search";
 import { loadPDF, paint } from "@/lib/imports";
 import { useState, useEffect, useRef } from "react";
 import { get, set } from "@/lib/store";
 import {
   ArrowUp,
+  Globe2,
   ArrowLeft,
   Mic,
   Volume2,
@@ -120,11 +128,13 @@ function formatEntry(e: Entry) {
         "] " +
         (c.filename || "Source") +
         " · " +
-        locationLabel(c.filename, true) +
-        " " +
-        c.page +
-        " · " +
-        c.chunk_id +
+        (c.web
+          ? c.web.url
+          : locationLabel(c.filename, true) +
+            " " +
+            c.page +
+            " · " +
+            c.chunk_id) +
         "\n" +
         c.text_snippet,
     ),
@@ -293,18 +303,46 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   }
   const [consent, pendingRequest] = useState<null | (() => void)>(null);
   const [stream, preview] = useState("");
+  const [webDraft, editWeb] = useState<{ question: string; query: string }>();
+  const [webMode, toggleWeb] = useState(false);
+  const [unanswered, remember] = useState("");
+  function reviewSearch(q: string) {
+    const prior = unanswered || active?.webQuery || active?.question;
+    editWeb({
+      question: q,
+      query:
+        (active?.question === q && active?.webQuery) ||
+        suggestSearch(
+          paper.filename,
+          source?.passages[0]?.text_snippet || "",
+          q,
+          prior,
+        ),
+    });
+  }
   async function run(
     job: Job | "team",
     q: string,
     image?: string,
     visual?: Passage,
+    webQuery?: string,
+    documentOnly = false,
   ): Promise<void> {
     if (busy || !source) return;
     if (!q.trim()) {
       setError("Enter a question or claim first.");
       return;
     }
-    if (job === "chat") {
+    if (
+      job === "chat" &&
+      !documentOnly &&
+      !webQuery &&
+      (webMode || webIntent(q))
+    ) {
+      reviewSearch(q);
+      return;
+    }
+    if (job === "chat" && !webQuery) {
       const kind = intent(q);
       if (
         kind === "cards" ||
@@ -385,13 +423,13 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     ) {
       pendingRequest(() => () => {
         sessionStorage.setItem("av-consent:" + (profile.id || "guest"), "yes");
-        void run(job, q, image, visual);
+        void run(job, q, image, visual, webQuery, documentOnly);
       });
       return;
     }
     setBusy(true);
     setError("");
-    setStatus("Selecting passages…");
+    setStatus(webQuery ? "Searching the web…" : "Selecting passages…");
     setTab("chat");
     show(false);
     try {
@@ -407,11 +445,40 @@ export default function Studio({ paper, initial, start, exit }: Props) {
           doc_id: f.id,
         })),
       );
+      let web: Evidence[] = [];
+      if (webQuery) {
+        const r = await fetch("/api/web", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-workspace": profile.id || "guest",
+            "x-search-consent": "yes",
+          },
+          body: JSON.stringify({ query: webQuery }),
+          signal: AbortSignal.timeout(28000),
+        });
+        const data = await r.json().catch(() => null);
+        if (!r.ok || !data?.results?.length)
+          throw Error(data?.detail || "No web sources available. Try again.");
+        web = (data.results as WebSource[]).map((item, i) => ({
+          doc_id: paper.id,
+          filename: item.title,
+          chunk_id: "web-" + i,
+          page: 0,
+          text_snippet: item.snippet,
+          web: { url: item.url, date: item.date },
+        }));
+      }
       const excerptMode = !mode && !image;
       let answer = "",
         citations: Evidence[] = [],
         model = "";
-      if (excerptMode) {
+      if (excerptMode && web.length) {
+        citations = web;
+        model = "Web search · Exa";
+        answer =
+          "Open the sources below to check the original text. Switch to AI for a synthesis.";
+      } else if (excerptMode) {
         if (job === "summary") {
           const tips = spread(source.passages, 8);
           citations = tips.map((p) => ({
@@ -452,7 +519,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       } else {
         let candidates = shortlist(
           all,
-          q,
+          webQuery || q,
           !["chat", "verify", "viva"].includes(job),
         );
         if (engine)
@@ -461,10 +528,26 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               .filter((c) => c.doc_id === f.id)
               .slice(0, Math.floor(8 / files.length)),
           );
-        const sources = candidates.map((p) => ({
-          text: p.text_snippet,
-          doc: files.findIndex((f) => f!.id === p.doc_id),
-        }));
+        if (web.length)
+          candidates = [...web, ...candidates.slice(0, engine ? 3 : 8)];
+        const sources = candidates.map((p) => {
+          const host = p.web && publicLink(p.web.url)?.hostname;
+          return {
+            text: host
+              ? [
+                  community(host) ? "Community post" : "Web excerpt",
+                  host,
+                  p.web?.date,
+                  p.filename,
+                  p.text_snippet,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+                  .slice(0, 1250)
+              : p.text_snippet,
+            doc: p.web ? 0 : files.findIndex((f) => f!.id === p.doc_id),
+          };
+        });
         const pipeline = job === "team" ? stages : [job];
         let prior = include ? book.notes.slice(-1200) : "";
         if (
@@ -476,7 +559,9 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             "\nPrevious question and answer for resolving follow-ups only: " +
             active.question.slice(-400) +
             "\n" +
-            active.answer.replace(/\[S\d+\]/g, "").slice(-1500);
+            (webQuery
+              ? ""
+              : active.answer.replace(/\[S\d+\]/g, "").slice(-1500));
         }
         if (
           job === "viva" &&
@@ -492,83 +577,119 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               .replace(/\[S\d+\]/g, "")
               .slice(0, 3800);
         const steps: string[] = [];
-        for (const [i, stage] of pipeline.entries()) {
-          setStatus(
-            (pipeline.length > 1
-              ? i + 1 + " / 5 · " + stage
-              : "Reading " + sources.length + " passages") + "…",
-          );
-          let data;
-          if (engine) {
-            const { deviceAnswer } = await import("@/lib/device");
-            data = await deviceAnswer(engine, stage, q, sources, prior);
-          } else {
-            const res = await fetch("/api/study", {
-              method: "POST",
-              headers: {
-                Accept: "application/x-ndjson",
-                "Content-Type": "application/json",
-                "x-ai-consent": "yes",
-                "x-workspace": profile.id || "guest",
-                "x-model": profile.id
-                  ? sessionStorage.getItem("av-model") || ""
-                  : "",
-              },
-              body: JSON.stringify({
+        if (webQuery)
+          prior +=
+            "\nApproved search terms: " +
+            webQuery +
+            "\nEarlier question: " +
+            (unanswered || active?.question || "").slice(-400);
+        try {
+          for (const [i, stage] of pipeline.entries()) {
+            setStatus(
+              (web.length
+                ? "Checking " +
+                  web.length +
+                  " web sources against your documents"
+                : pipeline.length > 1
+                  ? i + 1 + " / 5 · " + stage
+                  : "Reading " + sources.length + " passages") + "…",
+            );
+            let data;
+            if (engine) {
+              const { deviceAnswer } = await import("@/lib/device");
+              data = await deviceAnswer(
+                engine,
+                stage,
+                q,
                 sources,
-                question: q,
-                prior: prior.slice(-5400),
-                job: stage,
-                image,
-              }),
-              signal: AbortSignal.timeout(52000),
-            });
-            if (
-              res.body &&
-              res.headers.get("content-type")?.includes("ndjson")
-            ) {
-              const { lines } = await import("@/lib/stream");
-              for await (const line of lines(res.body)) {
-                const frame = JSON.parse(line);
-                if (frame.preview) preview(frame.preview);
-                else data = frame;
-              }
-              preview("");
-            } else data = await res.json().catch(() => null);
-            if (!res.ok || !data?.answer)
-              throw Error(
-                data?.detail || "AI unavailable. Choose On device to continue.",
+                prior,
+                web.length,
               );
+            } else {
+              const res = await fetch("/api/study", {
+                method: "POST",
+                headers: {
+                  Accept: web.length
+                    ? "application/json"
+                    : "application/x-ndjson",
+                  "Content-Type": "application/json",
+                  "x-ai-consent": "yes",
+                  "x-workspace": profile.id || "guest",
+                  "x-model": profile.id
+                    ? sessionStorage.getItem("av-model") || ""
+                    : "",
+                },
+                body: JSON.stringify({
+                  sources,
+                  webCount: web.length,
+                  question: webQuery
+                    ? (q + "\nWeb search: " + webQuery).slice(0, 4000)
+                    : q,
+                  prior: prior.slice(-5400),
+                  job: stage,
+                  image,
+                }),
+                signal: AbortSignal.timeout(52000),
+              });
+              if (
+                res.body &&
+                res.headers.get("content-type")?.includes("ndjson")
+              ) {
+                const { lines } = await import("@/lib/stream");
+                for await (const line of lines(res.body)) {
+                  const frame = JSON.parse(line);
+                  if (frame.preview) preview(frame.preview);
+                  else data = frame;
+                }
+                preview("");
+              } else data = await res.json().catch(() => null);
+              if (!res.ok || !data?.answer)
+                throw Error(
+                  data?.detail ||
+                    "AI unavailable. Choose On device to continue.",
+                );
+            }
+            steps.push(
+              (pipeline.length > 1 ? "**" + stage.toUpperCase() + "**\n" : "") +
+                data.answer,
+            );
+            prior += "\n" + stage + "\n" + data.answer.slice(0, 1250);
+            model =
+              data.model +
+              " · " +
+              (web.length
+                ? "Web + documents"
+                : data.method +
+                  " · " +
+                  sources.length +
+                  "/" +
+                  all.length +
+                  " passages");
           }
-          steps.push(
-            (pipeline.length > 1 ? "**" + stage.toUpperCase() + "**\n" : "") +
-              data.answer,
-          );
-          prior += "\n" + stage + "\n" + data.answer.slice(0, 1250);
-          model =
-            data.model +
-            " · " +
-            data.method +
-            " · " +
-            sources.length +
-            "/" +
-            all.length +
-            " passages";
+          const used: number[] = [];
+          answer = steps
+            .reverse()
+            .join("\n\n")
+            .replace(/\[S(\d+)\]/g, (_, i) => {
+              if (!used.includes(+i)) used.push(+i);
+              return "[S" + (used.indexOf(+i) + 1) + "]";
+            });
+          citations = used.map((i) => candidates[i - 1]);
+          if (web.length && !citations.some((c) => c?.web))
+            throw Error("No cited web evidence");
+        } catch (err) {
+          if (!web.length) throw err;
+          answer =
+            "I couldn’t verify an AI answer from the web results. Review these sources directly or refine your search.";
+          citations = web;
+          model = "Web search · Exa · no synthesis";
         }
-        const used: number[] = [];
-        answer = steps
-          .reverse()
-          .join("\n\n")
-          .replace(/\[S(\d+)\]/g, (_, i) => {
-            if (!used.includes(+i)) used.push(+i);
-            return "[S" + (used.indexOf(+i) + 1) + "]";
-          });
-        citations = used.map((i) => candidates[i - 1]);
       }
       const entry: Entry = {
         id: crypto.randomUUID(),
         doc_id: docRef.current,
         conversation,
+        webQuery,
         artifact: [
           "sheet",
           "compare",
@@ -587,10 +708,13 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         created_at: new Date().toISOString(),
       };
       setTurns((old) => [...old, entry]);
+      remember("");
+      toggleWeb(false);
       ask("");
       setTask(job === "viva" ? "viva" : "chat");
       await logEntry(entry).catch(() => toast.error("Could not save history."));
     } catch (e) {
+      if (job === "chat" && !webQuery) remember(q);
       setError(
         (e as Error).name === "TimeoutError"
           ? "Request timed out. Try a smaller selection or use On device."
@@ -936,6 +1060,15 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                       </button>
                       {e === active && (
                         <button
+                          disabled={busy}
+                          onClick={() => reviewSearch(e.question)}
+                        >
+                          <Globe2 />{" "}
+                          {e.webQuery ? "Refine search" : "Check web"}
+                        </button>
+                      )}
+                      {e === active && (
+                        <button
                           onClick={() => {
                             exportAs("answer");
                             select("export");
@@ -1247,6 +1380,15 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             {error && (
               <p className="warning" role="alert">
                 {error}
+                {tab === "chat" && unanswered && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => reviewSearch(unanswered)}
+                  >
+                    <Globe2 /> Check web
+                  </button>
+                )}
               </p>
             )}
           </div>
@@ -1294,6 +1436,18 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                 }}
               />
               <div className="bar">
+                {task === "chat" && (
+                  <button
+                    className="web-mode"
+                    type="button"
+                    aria-pressed={webMode}
+                    disabled={busy}
+                    onClick={() => toggleWeb(!webMode)}
+                    title="Review a web search before sending"
+                  >
+                    <Globe2 /> {webMode ? "Web + PDF" : "Web"}
+                  </button>
+                )}
                 {mode && (
                   <label className="flex items-center gap-1">
                     <input
@@ -1402,6 +1556,70 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             ))}
           </details>
         </div>
+      </Dialog>
+      <Dialog
+        open={!!webDraft}
+        title="Search the web"
+        onClose={() => editWeb(undefined)}
+      >
+        {webDraft && (
+          <form
+            className="web-review"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const query = webDraft.query.trim();
+              if (query.length < 3) return;
+              editWeb(undefined);
+              void run("chat", webDraft.question, undefined, undefined, query);
+            }}
+          >
+            <label htmlFor="public-query">Search terms</label>
+            <textarea
+              id="public-query"
+              rows={3}
+              maxLength={260}
+              value={webDraft.query}
+              required
+              onChange={(e) => editWeb({ ...webDraft, query: e.target.value })}
+            />
+            <p>
+              Only these terms go to Exa. Check the organization, program and
+              year. Remove private details before searching.
+            </p>
+            <p>
+              {mode
+                ? "AI will compare web excerpts with your document."
+                : "You’ll get links and excerpts without AI."}{" "}
+              Reddit posts are community reports and may be unavailable.
+            </p>
+            <div className="bar">
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  editWeb(undefined);
+                  toggleWeb(false);
+                  void run(
+                    "chat",
+                    webDraft.question,
+                    undefined,
+                    undefined,
+                    undefined,
+                    true,
+                  );
+                }}
+              >
+                Documents only
+              </button>
+              <button
+                className="primary"
+                disabled={busy || webDraft.query.trim().length < 3}
+              >
+                <Globe2 size={16} /> Search web
+              </button>
+            </div>
+          </form>
+        )}
       </Dialog>
       <Dialog
         open={!!consent}

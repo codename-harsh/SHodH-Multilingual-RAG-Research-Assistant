@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { localLogs, type Entry } from "@/lib/library";
 
 export default function History() {
-  const { ai, docs, loading } = useWorkspace();
+  const { ai, docs, loading, profile } = useWorkspace();
   const [rows, setRows] = useState<Entry[]>([]);
   const [status, setStatus] = useState("Opening history…");
   useEffect(() => {
@@ -35,7 +35,9 @@ export default function History() {
       <p className="muted mb-6">
         {ai
           ? "Shared AI workspace · Recent answers"
-          : "This browser · Recent conversations"}
+          : profile.id
+            ? "Cloud workspace · Recent conversations"
+            : "This browser · Recent conversations"}
       </p>
       {recent.map((r) => (
         <Link className="row" key={r.id} href={"/chat?entry=" + r.id}>

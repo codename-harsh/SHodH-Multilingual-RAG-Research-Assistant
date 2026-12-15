@@ -8,6 +8,7 @@ import {
 import { get, set, del, update, identity, request } from "./store";
 
 export type Passage = {
+  web?: { url: string; date?: string };
   filename?: string;
   doc_id?: string;
   page: number;
@@ -29,6 +30,7 @@ export type LocalPaper = Paper & {
   pages?: number;
 };
 export type Entry = {
+  webQuery?: string;
   artifact?: string;
   draft?: string;
   conversation?: string;

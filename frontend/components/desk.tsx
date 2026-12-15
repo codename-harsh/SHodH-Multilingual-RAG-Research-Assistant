@@ -1,5 +1,6 @@
 "use client";
 import { locationLabel } from "@/lib/research";
+import { community, publicLink } from "@/lib/web-search";
 import dynamic from "next/dynamic";
 const Studio = dynamic(() => import("./studio"), {
   ssr: false,
@@ -15,6 +16,7 @@ import {
   ChevronDown,
   Copy,
   FileText,
+  Globe2,
   LoaderCircle,
   Paperclip,
   Plus,
@@ -66,7 +68,14 @@ export function Answer({
           aria-label="Copy answer"
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(entry.answer);
+              const links = citations.flatMap((c, i) =>
+                c.web && publicLink(c.web.url)
+                  ? ["[S" + (i + 1) + "] " + c.web.url]
+                  : [],
+              );
+              await navigator.clipboard.writeText(
+                [entry.answer, ...links].join("\n"),
+              );
               setCopied(true);
               setTimeout(() => setCopied(false), 1800);
             } catch {
@@ -77,6 +86,12 @@ export function Answer({
           {copied ? <Check size={16} /> : <Copy size={16} />}
         </button>
       </div>
+      {entry.webQuery && (
+        <div className="search-trace">
+          <Globe2 size={14} />
+          <span>{entry.webQuery}</span>
+        </div>
+      )}
       <p dir="auto" className="whitespace-pre-wrap leading-7">
         {entry.answer
           .replace(/^#{1,6}\s+(.+)$/gm, "**$1**")
@@ -88,8 +103,24 @@ export function Answer({
             if (part.startsWith("**"))
               return <strong key={i}>{part.slice(2, -2)}</strong>;
             const marker = part.match(/^\[S(\d+)\]$/);
-            if (marker && jump) {
+            if (marker) {
               const c = citations[Number(marker[1]) - 1];
+              if (c?.web) {
+                const link = publicLink(c.web.url);
+                return link ? (
+                  <a
+                    className="cite web-cite"
+                    key={i}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={c.filename}
+                  >
+                    S{marker[1]} · {link.hostname.replace(/^www\./, "")} ↗
+                  </a>
+                ) : null;
+              }
+              if (!jump) return part;
               return c ? (
                 <button
                   className="cite"
@@ -134,25 +165,50 @@ export function Answer({
           Sources · {citations.length}
         </h3>
       )}
-      {citations.map((c, i) => (
-        <details id={entry.id + "-" + i} key={i}>
-          <summary>
-            <FileText size={15} />
-            <span className="truncate">{c.filename}</span>{" "}
-            {locationLabel(c.filename)} {c.page}
-            <span>{c.chunk_id}</span>
-            <ChevronDown size={15} className="ml-auto" />
-          </summary>
-          <p dir="auto" className="px-4 pb-4 text-sm leading-6 text-blue-100">
-            {c.text_snippet}
-            {jump && (
-              <button className="chip mt-3" onClick={() => jump(c)}>
-                View passage
-              </button>
-            )}
-          </p>
-        </details>
-      ))}
+      {citations.map((c, i) => {
+        if (c.web) {
+          const link = publicLink(c.web.url);
+          if (!link) return null;
+          return (
+            <details className="web-reference" id={entry.id + "-" + i} key={i}>
+              <summary>
+                <Globe2 size={15} />
+                <span className="truncate">
+                  S{i + 1} · {link.hostname.replace(/^www\./, "")}
+                </span>
+                {community(link.hostname) && <small>Community</small>}
+                <ChevronDown size={15} className="ml-auto" />
+              </summary>
+              <div>
+                <a href={link.href} target="_blank" rel="noopener noreferrer">
+                  {c.filename} ↗
+                </a>
+                {c.web.date && <small>Published {c.web.date}</small>}
+                <p dir="auto">{c.text_snippet}</p>
+              </div>
+            </details>
+          );
+        }
+        return (
+          <details id={entry.id + "-" + i} key={i}>
+            <summary>
+              <FileText size={15} />
+              <span className="truncate">{c.filename}</span>{" "}
+              {locationLabel(c.filename)} {c.page}
+              <span>{c.chunk_id}</span>
+              <ChevronDown size={15} className="ml-auto" />
+            </summary>
+            <p dir="auto" className="px-4 pb-4 text-sm leading-6 text-blue-100">
+              {c.text_snippet}
+              {jump && (
+                <button className="chip mt-3" onClick={() => jump(c)}>
+                  View passage
+                </button>
+              )}
+            </p>
+          </details>
+        );
+      })}
     </article>
   );
 }
