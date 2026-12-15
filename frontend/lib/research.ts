@@ -115,6 +115,74 @@ export function excerpt(p: Passage) {
     Math.sqrt(s.length + 50);
   return sentences.sort((a, b) => score(b) - score(a))[0] || p.text_snippet;
 }
+
+// Keep a chapter in reading order. Reserve space for explicit topics, then
+// choose representative passages across the remaining page range.
+export function chapterEvidence(
+  rows: Evidence[],
+  question: string,
+  limit = 16,
+) {
+  const docs = [...new Set(rows.map((r) => r.doc_id))];
+  const termsWanted = new Set(
+    terms(question).filter(
+      (t) =>
+        t.length >= 3 &&
+        !/^(chapter|topics?|example|examples|important|detail|question|questions)$/.test(
+          t,
+        ),
+    ),
+  );
+  return docs.flatMap((doc) => {
+    const all = rows.filter((r) => r.doc_id === doc);
+    const cap = Math.max(1, Math.floor(limit / docs.length));
+    if (all.length <= cap) return all;
+    const useful = all.filter((r) => r.text_snippet.length >= 45);
+    const pool = useful.length ? useful : all;
+    const selected = new Set([pool[0]]);
+    const ranked = pool
+      .map((r) => {
+        const tokens = new Set(terms(r.text_snippet));
+        const relevance = [...termsWanted].filter((t) => tokens.has(t)).length;
+        return {
+          r,
+          relevance,
+          tokens,
+          definition:
+            /\b(?:means|is called|is an?|are called|refers to)\b/i.test(
+              r.text_snippet,
+            ),
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.relevance - a.relevance ||
+          Number(b.definition) - Number(a.definition),
+      );
+    const uncovered = new Set(termsWanted);
+    for (const { r, relevance, tokens } of ranked) {
+      if (!relevance || selected.size >= Math.ceil(cap / 3)) break;
+      const hits = [...uncovered].filter((t) => tokens.has(t));
+      if (!hits.length) continue;
+      hits.forEach((t) => uncovered.delete(t));
+      selected.add(r);
+    }
+    const best = new Map<number, Evidence>();
+    const pages = new Set([...selected].map((p) => p.page));
+    for (const { r } of ranked)
+      if (!best.has(r.page) && !pages.has(r.page)) best.set(r.page, r);
+    for (const r of spread(
+      [...best.values()].sort((a, b) => a.page - b.page),
+      cap - selected.size,
+    ))
+      selected.add(r);
+    for (const { r } of ranked) {
+      if (selected.size >= cap) break;
+      selected.add(r);
+    }
+    return pool.filter((r) => selected.has(r));
+  });
+}
 function definedTerm(sentence: string) {
   // Prefer the actual defined term over a long incidental word.
   const word =

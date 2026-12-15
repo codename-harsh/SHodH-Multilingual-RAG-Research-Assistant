@@ -12,7 +12,7 @@ import {
   type Job,
 } from "@/lib/research";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 const counters = new Map<string, { until: number; count: number }>();
 function limit(key: string, max: number) {
   const now = Date.now();

@@ -61,6 +61,7 @@ import {
 import { Reader, type Clip } from "./reader";
 import {
   shortlist,
+  chapterEvidence,
   readingGuide,
   excerpt,
   spread,
@@ -626,12 +627,14 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         }
         model = "On device · selected excerpts";
       } else {
-        let candidates = shortlist(
-          all,
-          webQuery || q,
-          !["chat", "verify", "viva", "lesson"].includes(job) ||
-            (job === "lesson" && !!chapter),
-        );
+        let candidates =
+          chapter && teaching
+            ? chapterEvidence(all, q, engine ? 8 : 16)
+            : shortlist(
+                all,
+                webQuery || q,
+                !["chat", "verify", "viva", "lesson"].includes(job),
+              );
         if (engine)
           candidates = (files as LocalPaper[]).flatMap((f) =>
             candidates
@@ -744,7 +747,9 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                   job: stage,
                   image,
                 }),
-                signal: AbortSignal.timeout(52000),
+                signal: AbortSignal.timeout(
+                  teaching && profile.id ? 110000 : 52000,
+                ),
               });
               if (
                 res.body &&

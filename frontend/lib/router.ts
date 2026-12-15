@@ -56,18 +56,15 @@ export async function generate(
   const available = list
     .filter((m) => (busy.get(m.id) || 0) <= Date.now())
     .slice(0, 3);
-  const deadline = Date.now() + 38000;
+  const studying = job === "lesson" || job === "topics";
+  const deadline = Date.now() + (studying ? 85000 : 38000);
   let reason = available.length ? "provider" : "busy";
   for (const [i, m] of available.entries()) {
     if (i) await new Promise((resolve) => setTimeout(resolve, 350 * 2 ** i));
     const remaining = deadline - Date.now();
     if (remaining < 3500) break;
     const attempt =
-      available.length === 1 || i > 0
-        ? remaining
-        : outputBudget(job) > 1800
-          ? 23000
-          : 16000;
+      available.length === 1 || i > 0 ? remaining : studying ? 51000 : 16000;
     const signal = AbortSignal.timeout(Math.min(attempt, remaining));
     try {
       const res = await fetch(root + "chat/completions", {
@@ -79,6 +76,7 @@ export async function generate(
           model: m.id,
           messages,
           provider: {
+            ...(studying ? { sort: "throughput" } : {}),
             max_price: { prompt: 0, completion: 0, request: 0, image: 0 },
           },
           temperature: 0.2,

@@ -8,6 +8,33 @@ import {
 } from "../lib/intent.ts";
 import { studyPassages, flashcard, readingGuide } from "../lib/research.ts";
 import { quizRows } from "../lib/intent.ts";
+import { chapterEvidence } from "../lib/research.ts";
+
+test("chapter evidence preserves order, page coverage and specific topics within a fixed budget", () => {
+  const rows = Array.from({ length: 36 }, (_, i) => ({
+    doc_id: "book",
+    page: 93 + Math.floor(i / 3),
+    chunk_id: String(i),
+    text_snippet:
+      "A string is a sequence of characters. This is an example of " +
+      (i === 22 ? "slicing" : "indexing"),
+  }));
+  const result = chapterEvidence(rows, "slicing aur indexing samjhao");
+  assert.equal(result.length, 16);
+  assert.ok(result.includes(rows[22]));
+  assert.equal(new Set(result.map((r) => r.page)).size, 12);
+  assert.deepEqual(
+    result,
+    rows.filter((r) => result.includes(r)),
+  );
+  assert.equal(
+    chapterEvidence(
+      [...rows, ...rows.map((r) => ({ ...r, doc_id: "second" }))],
+      "slicing",
+    ).length,
+    16,
+  );
+});
 
 test("local study guides use real sentences, drop running headers and preserve source indices", () => {
   const rows = [

@@ -30,6 +30,12 @@ export function shortlistModels(
 ) {
   const score = (m: Model) =>
     Math.log2(Math.min(m.context_length, 131072)) +
+    // Prefer instruction models for long study requests. Never override
+    // a personal model choice or relax the zero-price checks below.
+    (/^(?:lesson|topics)$/.test(job) &&
+    /nemotron.*(?:ultra|lightning)/i.test(m.id)
+      ? 10
+      : 0) +
     (/^(?:chat|lesson|topics|sheet|summary)$/.test(job) &&
     /gemma|qwen|mistral|lightning/i.test(m.id)
       ? 3
