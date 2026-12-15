@@ -6,8 +6,37 @@ import {
   requestedChapter,
   intent,
 } from "../lib/intent.ts";
-import { studyPassages, flashcard } from "../lib/research.ts";
+import { studyPassages, flashcard, readingGuide } from "../lib/research.ts";
 import { quizRows } from "../lib/intent.ts";
+
+test("local study guides use real sentences, drop running headers and preserve source indices", () => {
+  const rows = [
+    "72 Chapter 8. Strings But the value of the index has to be an integer.",
+    "A segment of a string is called a slice.",
+    "A string is a sequence of characters.",
+  ].map((text_snippet, i) => ({
+    text_snippet,
+    page: i + 90,
+    chunk_id: "c" + i,
+    doc_id: "book",
+    filename: "Book.pdf",
+  }));
+  assert.equal(
+    flashcard(rows[0]).idea,
+    "But the value of the index has to be an integer.",
+  );
+  for (const job of ["lesson", "topics"]) {
+    const { answer, citations } = readingGuide(rows, job);
+    assert.match(answer, /Self-check/);
+    assert.match(answer, /Answers/);
+    assert.equal(citations.length, 3);
+    citations.forEach((c, i) =>
+      assert.ok(answer.includes(flashcard(c).idea + " [S" + (i + 1) + "]")),
+    );
+    if (job === "lesson") assert.deepEqual(citations, rows);
+  }
+  assert.throws(() => readingGuide([], "lesson"), /No study/);
+});
 
 const book = [
   "Contents Chapter 7 Iteration Chapter 8 Strings Chapter 9 Applications",

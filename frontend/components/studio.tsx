@@ -61,6 +61,7 @@ import {
 import { Reader, type Clip } from "./reader";
 import {
   shortlist,
+  readingGuide,
   excerpt,
   spread,
   type Job,
@@ -347,6 +348,10 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   }
   const [consent, pendingRequest] = useState<null | (() => void)>(null);
   const [stream, preview] = useState("");
+  const [fallback, setFallback] = useState<{
+    job: "topics" | "lesson";
+    q: string;
+  }>();
   const [webDraft, editWeb] = useState<{ question: string; query: string }>();
   const [webMode, toggleWeb] = useState(false);
   const [manualQuery, manualSearch] = useState("");
@@ -372,6 +377,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     visual?: Passage,
     webQuery?: string,
     documentOnly = false,
+    localGuide = false,
   ): Promise<void> {
     if (busy || !source) return;
     if (!q.trim()) {
@@ -389,6 +395,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     }
     let number = scope;
     if (
+      !localGuide &&
       !webQuery &&
       !visual &&
       ["chat", "lesson", "topics", "summary", "sheet"].includes(job)
@@ -469,12 +476,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         job = active.artifact as Job;
     }
     const teaching = job === "lesson" || job === "topics";
-    if (!mode && teaching) {
-      ask(q);
-      pick(true);
-      return;
-    }
-    if (!mode && !["summary", "chat"].includes(job)) {
+    if (!mode && !teaching && !["summary", "chat"].includes(job)) {
       setError(
         "This request needs AI. Local flashcards, quizzes and maps remain available.",
       );
@@ -486,6 +488,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     }
     if (
       mode &&
+      !localGuide &&
       !engine &&
       !sessionStorage.getItem("av-consent:" + (profile.id || "guest"))
     ) {
@@ -496,6 +499,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       return;
     }
     setBusy(true);
+    setFallback(undefined);
     manualSearch("");
     setError("");
     setStatus(webQuery ? "Searching the web…" : "Selecting passages…");
@@ -566,7 +570,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
           web: { url: item.url, date: item.date },
         }));
       }
-      const excerptMode = !mode && !image;
+      const excerptMode = (!mode || localGuide) && !image;
       let answer = "",
         citations: Evidence[] = [],
         model = "";
@@ -575,6 +579,11 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         model = "Web search · " + searchProvider;
         answer =
           "Open the sources below to check the original text. Switch to AI for a synthesis.";
+      } else if (excerptMode && (job === "lesson" || job === "topics")) {
+        ({ answer, citations } = readingGuide(all, job));
+        model =
+          (chapter ? chapter + " · " : "") +
+          "On device · PDF extracts and recall · No AI";
       } else if (excerptMode) {
         if (job === "summary") {
           const tips = spread(
@@ -823,6 +832,14 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       setTask(job === "viva" ? "viva" : "chat");
       await logEntry(entry).catch(() => toast.error("Could not save history."));
     } catch (e) {
+      if (
+        (job === "lesson" || job === "topics") &&
+        !localGuide &&
+        mode &&
+        !webQuery
+      ) {
+        setFallback({ job, q });
+      }
       if (job === "chat" && !webQuery) remember(q);
       if (webQuery) manualSearch(webQuery);
       setError(
@@ -1093,7 +1110,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                     </option>
                   ))}
                 </select>
-                {mode && tab === "chat" && (
+                {tab === "chat" && (
                   <>
                     <button
                       disabled={busy}
@@ -1108,7 +1125,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                         )
                       }
                     >
-                      Teach me
+                      {mode ? "Teach me" : "Reading guide"}
                     </button>
                     <button
                       disabled={busy}
@@ -1576,6 +1593,26 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             {error && (
               <p className="warning" role="alert">
                 {error}
+                {fallback && tab === "chat" && (
+                  <button
+                    className="chip"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      run(
+                        fallback.job,
+                        fallback.q,
+                        undefined,
+                        undefined,
+                        undefined,
+                        true,
+                        true,
+                      )
+                    }
+                  >
+                    Study PDF excerpts without AI
+                  </button>
+                )}
                 {manualQuery && (
                   <span className="manual-search">
                     <a

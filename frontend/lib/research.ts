@@ -128,12 +128,15 @@ function definedTerm(sentence: string) {
     sentence.match(/^([\p{L}\p{M}]{3,}): /u)?.[1];
   return word?.toLowerCase();
 }
-export function flashcard(p: Passage) {
+export function flashcard<T extends Passage>(p: T) {
   const sentences = p.text_snippet
+    .replace(
+      /^\d+\s+Chapter\s+\d+\.\s*(?:[\p{Lu}][\p{Ll}]+ ){0,3}(?=[\p{Lu}][\p{Ll}]+ [\p{Ll}])/u,
+      "",
+    )
     .split(/(?<=[.?!।。])\s+|\n+/u)
     .map((s) =>
       s
-        .replace(/^\d+\s+Chapter\s+\d+\.\s*/i, "")
         .replace(/^[\p{L} ]{2,40} \d{1,3} (?=[A-Z])/u, "")
         .replace(/^\d+\.\d+ [^.!?]{2,50}? (?=(?:A|An|The|This) [a-z])/u, "")
         .trim(),
@@ -175,7 +178,7 @@ export function flashcard(p: Passage) {
   );
   return { p, idea, key, quiz: quiz === idea ? "______" : quiz };
 }
-export function studyPassages(rows: Passage[], limit: number) {
+export function studyPassages<T extends Passage>(rows: T[], limit: number) {
   const seen = new Set<string>();
   const eligible = rows.filter((p) => {
     if (p.text_snippet.length < 24) return false;
@@ -192,6 +195,61 @@ export function studyPassages(rows: Passage[], limit: number) {
     return true;
   });
   return spread(eligible, limit);
+}
+
+// Rank exact excerpts by document frequency and definition cues. Never send
+// the document elsewhere or describe these selections as model output.
+export function readingGuide(rows: Evidence[], job: "lesson" | "topics") {
+  const counts = new Map<string, number>();
+  for (const p of rows) {
+    for (const t of new Set(terms(p.text_snippet)))
+      counts.set(t, (counts.get(t) ?? 0) + 1);
+  }
+  const used = new Set<string>();
+  const candidates = studyPassages(rows, 120)
+    .map((p) => {
+      const card = flashcard(p);
+      const score =
+        Math.log2(1 + (counts.get(card.key) ?? 0)) +
+        (definedTerm(card.idea) ? 4 : 0);
+      return { ...card, score };
+    })
+    .sort((a, b) => b.score - a.score);
+  const chosen = candidates
+    .filter((c) => {
+      if (used.has(c.key)) return false;
+      used.add(c.key);
+      return true;
+    })
+    .slice(0, 10);
+  if (!chosen.length)
+    throw Error("No study sentences found. Check the extracted text.");
+  if (job === "lesson") chosen.sort((a, b) => a.p.page - b.p.page);
+  const intro =
+    job === "topics"
+      ? "Key terms ranked by repetition and definitions in the selected text."
+      : "Read these source excerpts in order, then try the recall questions.";
+  const lines = chosen.map(
+    (c, i) =>
+      "**" + (i + 1) + ". " + c.key + "**\n" + c.idea + " [S" + (i + 1) + "]",
+  );
+  const practice = spread(chosen, 3);
+  return {
+    citations: chosen.map((c) => c.p),
+    answer: [
+      intro,
+      ...lines,
+      "**Self-check**\n" +
+        practice.map((c, i) => i + 1 + ". " + c.quiz).join("\n"),
+      "**Answers**\n" +
+        practice
+          .map(
+            (c, i) =>
+              i + 1 + ". " + c.key + " [S" + (chosen.indexOf(c) + 1) + "]",
+          )
+          .join("\n"),
+    ].join("\n\n"),
+  };
 }
 export function locationLabel(name?: string, short = false) {
   if (!name || /\.pdf$/i.test(name)) return short ? "p." : "Page";
