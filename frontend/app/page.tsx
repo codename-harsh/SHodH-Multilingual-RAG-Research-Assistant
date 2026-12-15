@@ -4,22 +4,30 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   ArrowRight,
-  BookOpen,
-  Layers,
   Play,
-  Quote,
-  Network,
-  FileText,
   Sparkles,
-  AudioLines,
   Search,
+  BookOpen,
+  Network,
   Languages,
-  Check,
-  Highlighter,
+  NotebookPen,
+  FileText,
+  Globe2,
+  GraduationCap,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  RotateCw,
+  Quote,
+  ScanText,
+  PenLine,
+  Pause,
+  AudioLines,
 } from "lucide-react";
 import { indexPDF } from "@/lib/library";
 import { useWorkspace } from "@/components/auth-gate";
 import { toast } from "sonner";
+import "./landing.css";
 
 const passages = [
   [
@@ -41,6 +49,146 @@ const passages = [
     "Secchi disk",
   ],
 ];
+
+const tools = [
+  {
+    icon: Quote,
+    label: "Citations",
+    heading: "See the source behind each answer.",
+    text: "Jump from a citation to the highlighted passage. Check the surrounding text before you use a claim.",
+    href: "/chat",
+    action: "Open studio",
+  },
+  {
+    icon: Globe2,
+    label: "Web research",
+    heading: "Go beyond the PDF.",
+    text: "Ask for a web search when the document leaves a question open. Follow the links to check what each site actually says.",
+    href: "/chat",
+    action: "Research a question",
+  },
+  {
+    icon: Languages,
+    label: "Languages",
+    heading: "Read across languages.",
+    text: "Ask in Hindi about an English paper. Keep the original passage beside the answer for comparison.",
+    href: "/chat",
+    action: "Ask a question",
+  },
+  {
+    icon: Network,
+    label: "Concept maps",
+    heading: "Follow the connections.",
+    text: "Turn a chapter into a map of related ideas. Use the source to check how the ideas fit together.",
+    href: "/upload",
+    action: "Choose a document",
+  },
+  {
+    icon: NotebookPen,
+    label: "Notes",
+    heading: "Keep your own reading notes.",
+    text: "Write down the questions, observations and passages you want to revisit while reading a document.",
+    href: "/docs",
+    action: "Open library",
+  },
+  {
+    icon: ScanText,
+    label: "OCR",
+    heading: "Read scanned pages.",
+    text: "Extract text from a scan before asking questions. Check names, equations and numbers against the page image.",
+    href: "/upload",
+    action: "Upload a scan",
+  },
+  {
+    icon: GraduationCap,
+    label: "Flashcards",
+    heading: "Test your recall.",
+    text: "Make flashcards from a reading. Try answering before you flip the card, then revisit the passage.",
+    href: "#preview",
+    action: "Try the flashcards",
+  },
+  {
+    icon: AudioLines,
+    label: "Listen",
+    heading: "Hear an answer read aloud.",
+    text: "Listen to a response using your browser’s voices. Available languages depend on your device.",
+    href: "/chat",
+    action: "Open studio",
+  },
+  {
+    icon: PenLine,
+    label: "PDF editor",
+    heading: "Mark up your PDF.",
+    text: "Add highlights, text or drawings, rearrange pages and download an edited copy. Your original file stays intact.",
+    href: "/docs",
+    action: "Choose a PDF",
+  },
+];
+
+function Tour() {
+  const [selected, select] = useState(0);
+  const { icon: Icon, heading, text, href, action } = tools[selected];
+  return (
+    <section className="av-tools" id="tools" aria-label="Research tools">
+      <div className="story">
+        <small>Inside the studio</small>
+        <h2>
+          One source. <em>Many ways in.</em>
+        </h2>
+      </div>
+      <div className="tool-strip story" role="group" aria-label="Explore tools">
+        {tools.map(({ label, icon: Glyph }, i) => (
+          <button
+            key={label}
+            aria-pressed={selected === i}
+            onClick={() => select(i)}
+          >
+            <Glyph size={17} />
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="av-panels story">
+        <div className="tour-card" aria-live="polite">
+          <div className="orbits" aria-hidden>
+            <i />
+            <i />
+            <i />
+            <Icon key={selected} size={38} />
+          </div>
+          <div key={heading}>
+            <h3>{heading}</h3>
+            <p>{text}</p>
+            <Link href={href}>
+              {action}
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+        </div>
+        <Link href="/discover" className="tour-card catalogue">
+          <Search size={23} />
+          <h3>Discover papers</h3>
+          <p>Search academic catalogues and revisit saved topics.</p>
+          {["Crossref", "OpenAlex", "arXiv"].map((x) => (
+            <span key={x}>
+              {x}
+              <ArrowUpRight size={16} />
+            </span>
+          ))}
+        </Link>
+      </div>
+    </section>
+  );
+}
+function Roll({ children }: { children: string }) {
+  return (
+    <span className="av-roll">
+      <span>{children}</span>
+      <span aria-hidden>{children}</span>
+    </span>
+  );
+}
+
 export default function Home() {
   const [page, go] = useState(0),
     [reveal, flip] = useState(false),
@@ -48,26 +196,32 @@ export default function Home() {
   const { ai, loading: pending } = useWorkspace();
   const ref = useRef<HTMLDivElement>(null);
   const [title, quote, question, word] = passages[page];
+
+  const [paused, pause] = useState(false);
+  const [before, after] = quote.split(word);
   useEffect(() => {
     const root = ref.current!;
     if (/\b(doc|entry)=/.test(location.search)) {
       location.replace("/chat" + location.search);
       return;
     }
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const motion = matchMedia(
+      "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
+    );
     let frame = 0;
     const move = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
+      if (
+        !motion.matches ||
+        e.pointerType !== "mouse" ||
+        root.dataset.paused === "true"
+      )
+        return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        root.style.setProperty("--mx", e.clientX + "px");
-        root.style.setProperty("--my", e.clientY + "px");
-        root.style.setProperty(
-          "--tilt",
-          (e.clientX / innerWidth - 0.5) * 5 + "deg",
-        );
-        const el = (e.target as HTMLElement).closest<HTMLElement>(
-          ".tile,.magnet",
+        root.style.setProperty("--lean", String(e.clientX / innerWidth - 0.5));
+        root.style.setProperty("--lift", String(e.clientY / innerHeight - 0.5));
+        const el = (e.target as Element).closest<HTMLElement>(
+          ".tour-card,.magnet",
         );
         if (el) {
           const b = el.getBoundingClientRect();
@@ -76,17 +230,22 @@ export default function Home() {
         }
       });
     };
-    const io = new IntersectionObserver((entries) =>
-      entries.forEach((e) => {
-        if (e.isIntersecting) e.target.classList.add("arrived");
-      }),
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add("arrived");
+            io.unobserve(e.target);
+          }
+        }),
+      { rootMargin: "0px 0px -4%" },
     );
-    root.querySelectorAll(".tile,.story").forEach((el) => io.observe(el));
-    window.addEventListener("pointermove", move);
+    root.querySelectorAll(".story").forEach((el) => io.observe(el));
+    root.addEventListener("pointermove", move);
     return () => {
       io.disconnect();
       cancelAnimationFrame(frame);
-      window.removeEventListener("pointermove", move);
+      root.removeEventListener("pointermove", move);
     };
   }, []);
   function choose(i: number) {
@@ -119,219 +278,148 @@ export default function Home() {
       );
     }
   }
+
   return (
-    <div className="landing" ref={ref}>
-      <div aria-hidden className="halo" />
+    <div className="landing" ref={ref} data-paused={paused}>
       <section className="hero-av">
-        <svg
-          className="waves"
-          viewBox="0 0 1500 650"
-          preserveAspectRatio="none"
-          aria-hidden
-        >
-          <defs>
-            <linearGradient id="light">
-              <stop stopColor="#22d3ee" />
-              <stop offset=".28" stopColor="#9276ff" />
-              <stop offset=".52" stopColor="#b49bff" />
-              <stop offset=".75" stopColor="#925afa" />
-              <stop offset="1" stopColor="#57ccff" />
-            </linearGradient>
-          </defs>
-          {Array.from({ length: 78 }, (_, i) => (
-            <path
-              key={i}
-              fill="none"
-              stroke="url(#light)"
-              strokeOpacity={0.08 + 0.32 * Math.sin((i / 78) * Math.PI) ** 4}
-              strokeWidth={i % 11 === 0 ? 1.6 : 0.75}
-              d={[
-                "M -10",
-                178 + i * 3.8,
-                "C",
-                255,
-                620 - i * 4.9,
-                364,
-                281 + i * 4,
-                744,
-                487 + i * 0.4,
-                "S",
-                1232,
-                50 + i * 6.8,
-                1510,
-                340 - i * 2.1,
-              ].join(" ")}
-            />
-          ))}
-        </svg>
+        <div className="sky-av" aria-hidden>
+          <div className="peaks" />
+          <div className="shimmer-av" />
+          <i />
+          <i />
+          <i />
+        </div>
         <div className="hero-copy">
-          <div className="pill-av">
-            <span />
-            Multilingual research studio
-          </div>
+          <a className="pill-av" href="#tools">
+            <Sparkles size={14} /> Multilingual research studio{" "}
+            <ArrowUpRight size={13} />
+          </a>
           <h1>
             Research <em>Reimagined.</em>
           </h1>
           <p>From complex documents to meaningful discoveries.</p>
           <div className="actions-av">
             <Link className="magnet" href="/chat">
-              Start Researching <ArrowRight size={18} />
+              <Roll>Start Researching</Roll>
+              <ArrowRight size={18} />
             </Link>
-            <button
-              className="magnet"
-              onClick={demo}
-              disabled={!!loading || pending}
-            >
+            <a className="magnet" href="#preview">
               <Play size={15} fill="currentColor" />
-              {loading || "Explore Demo"}
-            </button>
+              <Roll>Explore Demo</Roll>
+            </a>
           </div>
         </div>
-        <div className="stage-av">
-          <div className="mock-av">
-            <div className="mocktop">
-              <i />
-              <i />
-              <i />
-              <span>Alpine Lakes.pdf</span>
-              <span>Field guide</span>
-            </div>
-            <div className="mockbody">
-              <aside>
-                {[BookOpen, Search, Highlighter, Layers, Network].map(
-                  (Icon, i) => (
-                    <Icon key={i} size={17} />
-                  ),
-                )}
-              </aside>
-              <div className="guide">
-                <div className="mountains" />
-                <small>ALPINE LAKES　 /　 0{page + 1}</small>
-                <h3>{title}</h3>
-                <mark>{quote}</mark>
-              </div>
-              <div className="study-preview">
+        <div
+          className="stage-av"
+          id="preview"
+          aria-label="Interactive sample"
+          role="region"
+        >
+          <div className="stage-layer">
+            <div className="sample-nav">
+              <button
+                className="sample-file"
+                onClick={demo}
+                disabled={!!loading || pending}
+              >
                 <span>
-                  <Layers size={16} /> Flashcards
+                  <FileText size={21} />
                 </span>
-                <p key={page}>{question}</p>
-                <button onClick={() => flip(!reveal)}>
-                  {reveal ? word : "Reveal answer"} <ArrowUpRight size={15} />
-                </button>
-                <div>
-                  {passages.map((_, i) => (
-                    <button
-                      aria-label={"Preview page " + (i + 1)}
-                      key={i}
-                      aria-pressed={page === i}
-                      onClick={() => choose(i)}
-                    >
-                      {i + 1}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-          <button
-            className="float-av doc-av"
-            onClick={demo}
-            disabled={!!loading || pending}
-          >
-            <FileText />
-            <span>
-              Alpine Lakes.pdf<small>3 pages · Open sample</small>
-            </span>
-          </button>
-          <button
-            className="float-av cite-av"
-            onClick={() => choose((page + 1) % 3)}
-          >
-            <Quote />
-            <span>
-              Source · p. {page + 1}
-              <small>Next passage →</small>
-            </span>
-          </button>
-        </div>
-      </section>
-      <section className="features-av" id="tools">
-        <div className="story">
-          <small>THE WORKSPACE</small>
-          <h2>
-            One source. <em>Many ways in.</em>
-          </h2>
-          <p>
-            Follow a claim back to the page, test your recall or compare what
-            two papers actually say.
-          </p>
-        </div>
-        <div className="bento-av">
-          <div className="tile">
-            <BookOpen />
-            <h3>Read with the evidence</h3>
-            <p>Choose a source to see the original excerpt.</p>
-            <div className="paper-av">
-              <q>{quote}</q>
-              <div>
-                {passages.map((_, i) => (
+                <span>
+                  Alpine Lakes.pdf
+                  <small>
+                    {loading || (ai ? "Open shared studio" : "Open in studio")}
+                  </small>
+                </span>
+                <ArrowUpRight size={15} />
+              </button>
+              <div className="chapters" role="group" aria-label="Preview pages">
+                {["Lake colour", "Water layers", "Shoreline"].map((name, i) => (
                   <button
-                    key={i}
-                    aria-pressed={i === page}
+                    aria-label={"Preview page " + (i + 1)}
+                    key={name}
+                    aria-pressed={page === i}
                     onClick={() => choose(i)}
                   >
-                    p. {i + 1}
+                    <span>0{i + 1}</span>
+                    {name}
                   </button>
                 ))}
               </div>
             </div>
-          </div>
-          <Link href="/discover" className="tile">
-            <Search />
-            <h3>Discover papers</h3>
-            <p>Search academic catalogues and revisit saved topics.</p>
-            {["Crossref", "OpenAlex", "arXiv"].map((x) => (
-              <b key={x}>
-                {x}
-                <ArrowUpRight size={15} />
-              </b>
-            ))}
-          </Link>
-          <div className="tile">
-            <Languages />
-            <h3>Across languages</h3>
-            <p>Ask in Hindi, read the source in English.</p>
-            <div className="scripts">अ　A　あ</div>
-          </div>
-          <Link href="/upload" className="tile">
-            <Layers />
-            <h3>Make your study kit</h3>
-            <p>Upload a chapter and open the tools alongside it.</p>
-            <div className="kit">
-              {[
-                [Network, "Concept map"],
-                [Check, "Revision"],
-                [AudioLines, "Listen"],
-              ].map(([Icon, label]) => {
-                const I = Icon as typeof Network;
-                return (
-                  <span key={String(label)}>
-                    <I />
-                    {String(label)}
-                  </span>
-                );
-              })}
+            <div className="sample-reader">
+              <div className="sample-bar">
+                <BookOpen size={16} />
+                Field guide
+                <div>
+                  <button
+                    aria-label="Previous passage"
+                    onClick={() =>
+                      choose((page + passages.length - 1) % passages.length)
+                    }
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  {page + 1} <span>/</span> {passages.length}
+                  <button
+                    aria-label="Next passage"
+                    onClick={() => choose((page + 1) % passages.length)}
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
+              <div className="excerpt" key={page} aria-live="polite">
+                <small>Alpine lakes　/　0{page + 1}</small>
+                <h2>{title}</h2>
+                <p>
+                  {before}
+                  <mark>{word}</mark>
+                  {after}
+                </p>
+                <a
+                  href={"/alpine-lakes.pdf#page=" + (page + 1)}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <Quote size={14} />
+                  Source · p. {page + 1}
+                  <ArrowUpRight size={13} />
+                </a>
+              </div>
             </div>
-          </Link>
+            <div className="study-preview">
+              <div className="sample-bar">
+                <Layers size={17} /> Flashcards <span>0{page + 1} / 03</span>
+              </div>
+              <div aria-live="polite" key={page + "-" + reveal}>
+                {reveal ? word : question}
+              </div>
+              <button aria-pressed={reveal} onClick={() => flip(!reveal)}>
+                <RotateCw size={14} />
+                {reveal ? "Show question" : "Reveal answer"}
+              </button>
+            </div>
+          </div>
         </div>
+        <button
+          className="motion-av"
+          onClick={() => pause(!paused)}
+          aria-label={paused ? "Play animations" : "Pause animations"}
+          title={paused ? "Play animations" : "Pause animations"}
+        >
+          {paused ? <Play size={14} /> : <Pause size={14} />}
+        </button>
       </section>
+      <Tour />
       <section className="story end-av">
-        <Sparkles />
+        <Sparkles size={25} />
         <h2>
           Start with <em>a question.</em>
         </h2>
-        <Link href="/chat">
-          Open the studio <ArrowRight size={17} />
+        <Link href="/chat" className="magnet">
+          <Roll>Open the studio</Roll>
+          <ArrowRight size={17} />
         </Link>
       </section>
     </div>
