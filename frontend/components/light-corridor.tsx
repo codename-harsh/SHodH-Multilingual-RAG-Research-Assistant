@@ -7,7 +7,7 @@ import { useMotion } from "./motion";
 // Draw the bloom at reduced resolution, then add the fine filaments on top.
 export function LightCorridor({ studio = false }: { studio?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { playing } = useMotion();
+  const { playing, gentle } = useMotion();
   useEffect(() => {
     const canvas = ref.current!;
     const ctx = canvas.getContext("2d", { alpha: false });
@@ -193,8 +193,8 @@ export function LightCorridor({ studio = false }: { studio?: boolean }) {
     };
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      if (now - last < 32) return;
-      t += Math.min(0.06, (now - last) / 1000);
+      if (now - last < (gentle ? 48 : 32)) return;
+      t += Math.min(0.06, (now - last) / 1000) * (gentle ? 0.42 : 1);
       last = now;
       x += (tx - x) * 0.065;
       y += (ty - y) * 0.065;
@@ -229,7 +229,8 @@ export function LightCorridor({ studio = false }: { studio?: boolean }) {
     resize.observe(canvas);
     observer.observe(canvas);
     document.addEventListener("visibilitychange", sync);
-    window.addEventListener("pointermove", move, { passive: true });
+    if (!gentle)
+      window.addEventListener("pointermove", move, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -237,6 +238,6 @@ export function LightCorridor({ studio = false }: { studio?: boolean }) {
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("pointermove", move);
     };
-  }, [playing, studio]);
+  }, [playing, gentle, studio]);
   return <canvas className="light-corridor" ref={ref} aria-hidden />;
 }

@@ -9,36 +9,31 @@ import {
 } from "react";
 import { Pause, Play } from "lucide-react";
 
-const Motion = createContext({ playing: false, toggle: () => {} });
+const Motion = createContext({
+  playing: true,
+  gentle: false,
+  toggle: () => {},
+});
 export const useMotion = () => useContext(Motion);
 
 export function MotionProvider({ children }: { children: ReactNode }) {
-  const [override, setOverride] = useState<boolean>();
-  const [reduce, setReduce] = useState(true);
+  const [playing, setPlaying] = useState(true);
+  const [gentle, setGentle] = useState(false);
   useEffect(() => {
     const query = matchMedia("(prefers-reduced-motion: reduce)");
-    const change = () => {
-      setReduce(query.matches);
-      setOverride(undefined);
-      try {
-        localStorage.removeItem("anvyrith-motion");
-      } catch {
-        /* Session only. */
-      }
-    };
-    setReduce(query.matches);
+    // OS preferences adjust the intensity. Only a deliberate pause stops FX.
+    const change = () => setGentle(query.matches);
+    change();
     try {
-      const saved = localStorage.getItem("anvyrith-motion");
-      if (saved === "on" || saved === "off") setOverride(saved === "on");
+      setPlaying(localStorage.getItem("anvyrith-motion") !== "off");
     } catch {
       /* Private browsing may restrict storage. */
     }
     query.addEventListener("change", change);
     return () => query.removeEventListener("change", change);
   }, []);
-  const playing = override ?? !reduce;
   function toggle() {
-    setOverride(!playing);
+    setPlaying(!playing);
     try {
       localStorage.setItem("anvyrith-motion", playing ? "off" : "on");
     } catch {
@@ -46,7 +41,9 @@ export function MotionProvider({ children }: { children: ReactNode }) {
     }
   }
   return (
-    <Motion.Provider value={{ playing, toggle }}>{children}</Motion.Provider>
+    <Motion.Provider value={{ playing, gentle, toggle }}>
+      {children}
+    </Motion.Provider>
   );
 }
 
@@ -61,7 +58,7 @@ export function MotionButton({ label = false }: { label?: boolean }) {
       title={title}
     >
       {playing ? <Pause size={14} /> : <Play size={14} />}
-      {label && <span>{playing ? "Motion on" : "Enable FX"}</span>}
+      {label && <span>{playing ? "Pause FX" : "Resume FX"}</span>}
     </button>
   );
 }
