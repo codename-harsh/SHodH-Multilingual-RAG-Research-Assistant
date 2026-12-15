@@ -6,7 +6,7 @@ import {
   ArrowRight,
   Play,
   Pause,
-  Sparkles,
+  ArrowDown,
   Search,
   BookOpen,
   Network,
@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { indexPDF } from "@/lib/library";
 import { useWorkspace } from "@/components/auth-gate";
-import { AuroraSky } from "@/components/aurora-sky";
+import { LightCorridor } from "@/components/light-corridor";
 import { MotionButton, useMotion } from "@/components/motion";
 import { toast } from "sonner";
 import "./landing.css";
@@ -214,19 +214,19 @@ function Tour() {
   return (
     <section className="av-tools" id="tools" aria-label="Research tools">
       <div className="story">
-        <small>Inside the studio</small>
+        <small>02 / Research tools</small>
         <h2>
           One source. <em>Many ways in.</em>
         </h2>
       </div>
       <div className="tool-strip story" role="group" aria-label="Explore tools">
-        {tools.map(({ label, icon: Glyph }, i) => (
+        {tools.map(({ label }, i) => (
           <button
             key={label}
+            aria-label={label}
             aria-pressed={selected === i}
             onClick={() => select(i)}
           >
-            <Glyph size={17} />
             {label}
           </button>
         ))}
@@ -243,18 +243,20 @@ function Tour() {
             </Link>
           </div>
         </div>
-        <Link href="/discover" className="tour-card catalogue">
-          <Search size={23} />
-          <h3>Discover papers</h3>
-          <p>Search academic catalogues and revisit saved topics.</p>
-          {["Crossref", "OpenAlex", "arXiv"].map((x) => (
-            <span key={x}>
-              {x}
-              <ArrowUpRight size={16} />
-            </span>
-          ))}
-        </Link>
       </div>
+      <Link href="/discover" className="catalogue story">
+        <small>03 / Academic search</small>
+        <h3>
+          Discover papers <ArrowUpRight />
+        </h3>
+        <p>Search academic catalogues and revisit saved topics.</p>
+        {["Crossref", "OpenAlex", "arXiv"].map((x) => (
+          <span key={x}>
+            {x}
+            <ArrowUpRight size={16} />
+          </span>
+        ))}
+      </Link>
     </section>
   );
 }
@@ -392,33 +394,42 @@ export default function Home() {
   return (
     <div className="landing" ref={ref} data-paused={!playing}>
       <section className="hero-av">
-        <div className="sky-av" aria-hidden>
-          <div className="peaks" />
-          <AuroraSky />
-          <i />
-          <i />
-          <i />
+        <LightCorridor />
+        <div className="hero-index">
+          <div>
+            <span>Document intelligence</span>
+            <span>Multilingual AI</span>
+            <span>Source verification</span>
+          </div>
+          <a href="#preview" aria-label="Explore Demo">
+            <i /> Explore demo <ArrowDown size={13} />
+          </a>
+          <MotionButton label />
         </div>
         <div className="hero-copy">
-          <a className="pill-av" href="#tools">
-            <Sparkles size={14} /> Multilingual research studio{" "}
-            <ArrowUpRight size={13} />
-          </a>
           <h1>
-            Research <em>Reimagined.</em>
+            ANVYRITH
+            <span aria-hidden="true" />
           </h1>
-          <p>From complex documents to meaningful discoveries.</p>
-          <div className="actions-av">
-            <Link className="magnet" href="/chat">
-              <Roll>Start Researching</Roll>
-              <ArrowRight size={18} />
-            </Link>
-            <a className="magnet" href="#preview">
-              <Play size={15} fill="currentColor" />
-              <Roll>Explore Demo</Roll>
-            </a>
+          <div className="hero-info">
+            <p>
+              Ask questions across documents and languages. Trace each answer to
+              its source, then turn your findings into notes and study guides.
+            </p>
+            <div className="actions-av">
+              <Link className="magnet" href="/chat">
+                <Roll>Start Researching</Roll>
+                <ArrowRight size={18} />
+              </Link>
+              <a href="#tools" className="magnet">
+                <Roll>Features</Roll>
+                <ArrowDown size={15} />
+              </a>
+            </div>
           </div>
         </div>
+      </section>
+      <section className="sample-section">
         <div
           className="stage-av"
           ref={preview}
@@ -426,6 +437,12 @@ export default function Home() {
           aria-label="Interactive sample"
           role="region"
         >
+          <div className="section-cap">
+            <small>01 / Interactive demo</small>
+            <h2>
+              Read. Recall. <em>Verify.</em>
+            </h2>
+          </div>
           <div className="stage-layer">
             <div className="sample-nav">
               <button
@@ -542,11 +559,9 @@ export default function Home() {
             </button>
           )}
         </div>
-        <MotionButton />
       </section>
       <Tour />
       <section className="story end-av">
-        <Sparkles size={25} />
         <h2>
           Start with <em>a question.</em>
         </h2>

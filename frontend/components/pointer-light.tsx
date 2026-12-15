@@ -1,95 +1,85 @@
 "use client";
 import { useEffect, useRef } from "react";
 
+// Keep the trail in viewport coordinates. Each point expires independently,
+// even when the mouse stops moving or leaves the window.
 export function PointerLight() {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const layer = ref.current!;
-    const allowed = matchMedia(
-      "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
-    );
-    const nodes = Array.from(layer.children) as HTMLElement[];
-    const dots = nodes.map(() => ({ x: 0, y: 0 }));
-    let x = 0,
-      y = 0,
-      frame = 0,
-      hideTimer = 0,
-      active = false;
-    function hide() {
-      active = false;
-      layer.style.opacity = "0";
+    const el = ref.current!;
+    const ctx = el.getContext("2d");
+    if (!ctx) return;
+    const points: { x: number; y: number; at: number }[] = [];
+    let frame = 0;
+    const life = 265;
+    const reset = () => {
       cancelAnimationFrame(frame);
       frame = 0;
-      clearTimeout(hideTimer);
-    }
-    function draw() {
-      let a = x,
-        b = y;
-      nodes.forEach((node, i) => {
-        const p = dots[i];
-        const speed = i === 0 ? 0.24 : 0.54;
-        p.x += (a - p.x) * speed;
-        p.y += (b - p.y) * speed;
-        node.style.transform =
-          "translate3d(" + p.x + "px," + p.y + "px,0) translate(-50%,-50%)";
-        if (i > 0) {
-          a = p.x;
-          b = p.y;
-        }
-      });
-      const end = dots[dots.length - 1];
-      frame =
-        Math.hypot(x - end.x, y - end.y) > 0.4
-          ? requestAnimationFrame(draw)
-          : 0;
-    }
-    function move(e: PointerEvent) {
+      points.length = 0;
+      ctx.clearRect(0, 0, el.width, el.height);
+    };
+    const resize = () => {
+      reset();
+      const scale = Math.min(1.5, window.devicePixelRatio);
+      el.width = Math.ceil(innerWidth * scale);
+      el.height = Math.ceil(innerHeight * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    };
+    const draw = (now: number) => {
+      while (points.length && now - points[0].at > life) points.shift();
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      frame = 0;
+      if (!points.length) return;
+      ctx.lineCap = "butt";
+      const day =
+        document.documentElement.classList.contains("day") &&
+        (!el.closest(".showcase") || window.scrollY > innerHeight * 0.85);
+      ctx.strokeStyle = day ? "#077641" : "#f3fff7";
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1],
+          b = points[i],
+          c = points[i + 1] || b;
+        const strength = Math.max(0, 1 - (now - b.at) / life);
+        ctx.globalAlpha = strength ** 1.35;
+        ctx.lineWidth = 1.4 + 2.1 * strength;
+        ctx.beginPath();
+        ctx.moveTo((a.x + b.x) / 2, (a.y + b.y) / 2);
+        ctx.quadraticCurveTo(b.x, b.y, (b.x + c.x) / 2, (b.y + c.y) / 2);
+        ctx.stroke();
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    const move = (e: PointerEvent) => {
       if (
-        !allowed.matches ||
         e.pointerType !== "mouse" ||
         e.buttons ||
         !(e.target instanceof Element) ||
         e.target.closest(
-          "input,textarea,[contenteditable],.reader,.editor-av,article p,dialog",
+          "input,textarea,[contenteditable],.reader,.editor-av,article p,dialog,.studio-grid",
         )
       ) {
-        if (active) hide();
+        if (frame) reset();
         return;
       }
-      x = e.clientX;
-      y = e.clientY;
-      if (!active) {
-        dots.forEach((p) => {
-          p.x = x;
-          p.y = y;
-        });
-        layer.style.opacity = "1";
-        active = true;
-      }
+      const last = points.at(-1);
+      if (last && Math.hypot(last.x - e.clientX, last.y - e.clientY) > 480)
+        reset();
+      points.push({ x: e.clientX, y: e.clientY, at: performance.now() });
+      if (points.length > 80) points.shift();
       if (!frame) frame = requestAnimationFrame(draw);
-      clearTimeout(hideTimer);
-      hideTimer = window.setTimeout(hide, 380);
-    }
+    };
+    resize();
+    window.addEventListener("resize", resize);
     window.addEventListener("pointermove", move, { passive: true });
-    document.documentElement.addEventListener("pointerleave", hide);
-    window.addEventListener("blur", hide);
-    allowed.addEventListener("change", hide);
+    document.documentElement.addEventListener("pointerleave", reset);
+    window.addEventListener("blur", reset);
     return () => {
-      hide();
+      reset();
+      window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", move);
-      document.documentElement.removeEventListener("pointerleave", hide);
-      window.removeEventListener("blur", hide);
-      allowed.removeEventListener("change", hide);
+      document.documentElement.removeEventListener("pointerleave", reset);
+      window.removeEventListener("blur", reset);
     };
   }, []);
-  return (
-    <div aria-hidden className="pointer-light" ref={ref}>
-      <i />
-      <i />
-      <i />
-      <i />
-      <i />
-      <i />
-    </div>
-  );
+  return <canvas aria-hidden className="pointer-light" ref={ref} />;
 }

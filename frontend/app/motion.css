@@ -1,17 +1,9 @@
-.aurora-sky {
+.light-corridor {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-}
-.sky-av .aurora-sky {
-  z-index: 1;
-  mix-blend-mode: screen;
-}
-.day .sky-av .aurora-sky {
-  mix-blend-mode: multiply;
-  opacity: 0.78;
 }
 .scene[data-motion="off"]
   :is(.landing, .desk .intro, .stars, .logo, .composer, .suggest),
@@ -36,22 +28,22 @@
 .workspace main:has(.intro) {
   animation: none;
 }
-.workspace .intro .aurora-sky {
+.workspace .intro .light-corridor {
   position: fixed;
   height: 100svh;
   z-index: -1;
-  opacity: 0.76;
+  opacity: 0.82;
   mask-image: linear-gradient(90deg, black, #0003 36%, #0003 64%, black);
   transition: opacity 0.75s;
 }
-.day .workspace .intro .aurora-sky {
+.day .workspace .intro .light-corridor {
   mix-blend-mode: multiply;
-  opacity: 0.6;
+  opacity: 0.16;
 }
 .workspace .desk:has(.intro) {
   animation: none;
 }
-.workspace .desk:has(.composer:focus-within) .aurora-sky {
+.workspace .desk:has(.composer:focus-within) .light-corridor {
   opacity: 0.22;
 }
 .workspace .intro .motion-av {
@@ -195,10 +187,70 @@
     bottom: 14px;
     right: calc(50% - 16px);
   }
-  .workspace .intro .aurora-sky {
+  .workspace .intro .light-corridor {
     mask-image: linear-gradient(black, #0004 35%, #0006 56%, black 80%);
   }
   .workspace .intro {
     margin-bottom: 26px;
   }
+}
+.workspace {
+  --fg: #fafcfa;
+  --lav: #55ef88;
+  --sky: #7efaba;
+  --muted: #a9bab0;
+  --layer: #0e1411f7;
+  --line: #c7f9cd29;
+  --accent: #11ca5c;
+}
+.day .workspace {
+  --fg: #0a190f;
+  --lav: #026a32;
+  --sky: #01602f;
+  --muted: #40564a;
+  --layer: #fafffb;
+  --line: #082d1638;
+}
+.workspace .landscape {
+  background: #050806;
+}
+.day .workspace .landscape {
+  background: #f5fff8;
+}
+.day .workspace:before {
+  display: none;
+}
+.workspace .mast .glass,
+.workspace .studio.glass,
+.workspace .studio .topbar,
+.workspace .studio .askbox,
+.workspace .desk:has(.intro) .composer {
+  background: var(--layer);
+  box-shadow: none;
+}
+.workspace .mast nav a:is(:hover, [aria-current]),
+.workspace .studio aside button[aria-pressed="true"],
+.workspace .row:hover {
+  background: #4dd9801a;
+  box-shadow: none;
+}
+.workspace .studio aside {
+  background: #50ff8104;
+}
+.workspace .send,
+.workspace .primary {
+  background: #50ef82;
+  color: #02250a;
+}
+.workspace .intro em {
+  font: inherit;
+  color: var(--lav);
+  letter-spacing: inherit;
+}
+.workspace .desk:has(.intro) .composer:focus-within,
+.workspace .studio .askbox:focus-within {
+  box-shadow: 0 0 0 3px #66f99416;
+}
+.workspace .intro .motion-av {
+  z-index: 2;
 }

@@ -1,4 +1,6 @@
 "use client";
+import { useRef } from "react";
+import { Menu, X, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -46,6 +48,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 function Content({ children }: { children: React.ReactNode }) {
   const { playing } = useMotion();
   const path = usePathname();
+  const menu = useRef<HTMLDialogElement>(null);
   const { profile, ai, settings, busy, error, refresh } = useWorkspace();
   const links = [
     ["/chat", "Studio", MessagesSquare],
@@ -64,10 +67,11 @@ function Content({ children }: { children: React.ReactNode }) {
       <header className="mast">
         <Link href="/" className="logo">
           <Mark />
-          ANVYRITH
+          <span className={path === "/" ? "sr-only" : ""}>ANVYRITH</span>
         </Link>
         {path === "/" ? (
-          <nav className="glass">
+          <nav aria-label="Research">
+            <a href="#preview">Demo</a>
             <a href="#tools">Features</a>
             <Link href="/discover">Discover</Link>
             <Link href="/docs">Library</Link>
@@ -106,7 +110,65 @@ function Content({ children }: { children: React.ReactNode }) {
                     : "Personal"}
             <ChevronDown size={14} />
           </button>
-          <ThemeToggle />
+          {path === "/" ? (
+            <>
+              <button
+                className="menu-trigger"
+                onClick={() => menu.current?.showModal()}
+                aria-haspopup="dialog"
+              >
+                <Menu size={15} />
+                Menu
+              </button>
+              <dialog
+                ref={menu}
+                className="menu-av"
+                aria-label="Main menu"
+                onClick={(e) => {
+                  if (e.target === menu.current) menu.current.close();
+                }}
+              >
+                <div>
+                  <div className="menu-top">
+                    <span className="flex items-center gap-2">
+                      <ThemeToggle />
+                      Workspace theme
+                    </span>
+                    <button
+                      onClick={() => menu.current?.close()}
+                      aria-label="Close menu"
+                    >
+                      <X size={24} />
+                    </button>
+                  </div>
+                  <nav
+                    aria-label="All pages"
+                    onClick={(e) => {
+                      if ((e.target as Element).closest("a"))
+                        menu.current?.close();
+                    }}
+                  >
+                    {links.map(([url, label]) => (
+                      <Link key={url} href={url}>
+                        {label}
+                        <ArrowUpRight />
+                      </Link>
+                    ))}
+                    <a href="#preview">
+                      Explore Demo
+                      <ArrowUpRight />
+                    </a>
+                    <a href="#tools">
+                      Features
+                      <ArrowUpRight />
+                    </a>
+                  </nav>
+                </div>
+              </dialog>
+            </>
+          ) : (
+            <ThemeToggle />
+          )}
         </div>
       </header>
       {error && (
