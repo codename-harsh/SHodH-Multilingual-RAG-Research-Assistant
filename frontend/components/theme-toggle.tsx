@@ -1,20 +1,22 @@
 "use client";
 import { useWorkspace } from "./auth-gate";
-import { request } from "@/lib/store";
+import { get, set } from "@/lib/store";
 import { Sun, Moon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { toast } from "sonner";
 import { readPreference } from "@/lib/workspace-keys";
 export function ThemeToggle() {
   const [dim, setDim] = useState(false);
   const { profile } = useWorkspace();
+  const edited = useRef(false);
   useEffect(() => {
     let alive = true;
-    setDim(readPreference(localStorage, "anvyrith-theme") === "dark");
+    setDim(readPreference(localStorage, "anvyrith-theme") === "light");
     if (profile.id)
-      request("prefs")
-        .then((r) => r.json())
+      get<{ light: boolean }>("prefs")
         .then((p) => {
-          if (alive && typeof p?.light === "boolean") setDim(p.light);
+          if (alive && !edited.current && typeof p?.light === "boolean")
+            setDim(p.light);
         })
         .catch(() => {});
     return () => {
@@ -30,10 +32,11 @@ export function ThemeToggle() {
       aria-label={dim ? "Switch to dark theme" : "Switch to light theme"}
       aria-pressed={dim}
       onClick={() => {
-        localStorage.setItem("anvyrith-theme", dim ? "light" : "dark");
+        edited.current = true;
+        localStorage.setItem("anvyrith-theme", dim ? "dark" : "light");
         if (profile.id)
-          void request("prefs", "PUT", JSON.stringify({ light: !dim })).catch(
-            () => {},
+          void set("prefs", { light: !dim }).catch(() =>
+            toast.error("Theme changed here but could not sync."),
           );
         setDim(!dim);
       }}

@@ -150,6 +150,7 @@ export default function Editor({
     if (painted === number && fg.current)
       draw(fg.current.getContext("2d")!, s.marks);
   }, [s, painted, number]);
+  const revision = useRef(0);
   function commit(next: Sheet[], pos = i, record = true) {
     if (next.length > 600) {
       toast.error("Limit of 600 pages");
@@ -162,9 +163,14 @@ export default function Editor({
     apply(next);
     page(Math.min(pos, next.length - 1));
     msg("Saving…");
+    const current = ++revision.current;
     set(key, next)
-      .then(() => msg("Draft saved"))
-      .catch(() => msg("Not saved · download a copy"));
+      .then(() => {
+        if (current === revision.current) msg("Draft saved");
+      })
+      .catch(() => {
+        if (current === revision.current) msg("Not saved · download a copy");
+      });
   }
   function marks(list: Mark[]) {
     commit(sheets.map((x, j) => (i === j ? { ...x, marks: list } : x)));

@@ -185,6 +185,8 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   const [otherSource, openOther] = useState<LocalPaper>();
   const scroll = useRef<HTMLDivElement>(null);
   const docRef = useRef(paper.id);
+  const revision = useRef(0);
+  const latestBook = useRef(empty);
   const [conversation] = useState(
     () => initial[0]?.conversation || crypto.randomUUID(),
   );
@@ -192,12 +194,24 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   const current = otherSource || source;
   const active = turns.at(-1);
   function change(patch: Partial<Book>) {
-    const next = { ...book, ...patch };
+    const next = { ...latestBook.current, ...patch };
+    latestBook.current = next;
+    const currentRevision = ++revision.current;
     update(next);
     setSaved("Saving…");
     set("anvyrith:" + paper.id, next)
-      .then(() => setSaved(profile.id ? "Saved in cloud" : "Saved on device"))
-      .catch(() => setSaved("Not saved · export a copy"));
+      .then(() => {
+        if (revision.current === currentRevision)
+          setSaved(profile.id ? "Saved in cloud" : "Saved on device");
+      })
+      .catch(() => {
+        if (revision.current === currentRevision) {
+          setSaved("Not saved");
+          toast.error(
+            "Could not save changes. Retry in Notes or export a copy.",
+          );
+        }
+      });
   }
   useEffect(() => {
     let stop = false;
@@ -205,7 +219,8 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       .then(([p, b]) => {
         if (stop) return;
         if (!p) throw Error("Document removed from this browser.");
-        update(b || empty);
+        latestBook.current = b || empty;
+        update(latestBook.current);
         setSource(p);
         setPage(p.passages[0].page);
       })
@@ -1170,7 +1185,13 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               <>
                 <div className="bar">
                   <h2>Notes</h2>
-                  <small role="status">{saved || "On this device"}</small>
+                  <small role="status">
+                    {saved ||
+                      (profile.id ? "Cloud workspace" : "On this device")}
+                  </small>
+                  {saved === "Not saved" && (
+                    <button onClick={() => change({})}>Retry save</button>
+                  )}
                 </div>
                 <textarea
                   className="pad"
@@ -1247,13 +1268,8 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                           action: {
                             label: "Undo",
                             onClick: () =>
-                              update((latest) => {
-                                const restored = {
-                                  ...latest,
-                                  clips: [c, ...latest.clips],
-                                };
-                                void set("anvyrith:" + paper.id, restored);
-                                return restored;
+                              change({
+                                clips: [c, ...latestBook.current.clips],
                               }),
                           },
                         });

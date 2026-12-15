@@ -1,6 +1,7 @@
 import * as idb from "idb-keyval";
 let owner = "";
 export function scope(id: string) {
+  if (owner !== id) queued.clear();
   owner = id;
 }
 export const identity = () => owner || "guest";
@@ -19,25 +20,58 @@ export async function request(k: string, method = "GET", body?: BodyInit) {
   return r;
 }
 const pending = new Map<string, Promise<void>>();
-export function enqueue(k: string, fn: () => Promise<void>) {
-  const p = (pending.get(k) || Promise.resolve()).catch(() => {}).then(fn);
-  pending.set(k, p);
+const queued = new Map<string, { value: unknown; done: Promise<void> }>();
+function warnOnExit(e: BeforeUnloadEvent) {
+  e.preventDefault();
+  e.returnValue = true;
+}
+function enqueue(k: string, fn: () => Promise<void>) {
+  const workspace = owner;
+  const key = workspace + "/" + k;
+  queued.delete(key);
+  const p = (pending.get(key) || Promise.resolve())
+    .catch(() => {})
+    .then(() => {
+      if (workspace !== owner)
+        throw Error("Workspace changed. Reopen your document.");
+      return fn();
+    });
+  if (!pending.size && typeof window !== "undefined")
+    window.addEventListener("beforeunload", warnOnExit);
+  pending.set(key, p);
   const clear = () => {
-    if (pending.get(k) === p) pending.delete(k);
+    if (pending.get(key) === p) pending.delete(key);
+    if (!pending.size && typeof window !== "undefined")
+      window.removeEventListener("beforeunload", warnOnExit);
   };
   p.then(clear, clear);
   return p;
 }
 export async function get<T>(k: string): Promise<T | undefined> {
   if (!owner) return idb.get<T>(k);
-  await pending.get(k);
+  const workspace = owner;
+  await pending.get(workspace + "/" + k);
+  if (workspace !== owner)
+    throw Error("Workspace changed. Reopen your document.");
   return (await (await request(k)).json()) ?? undefined;
 }
 export function set(k: string, v: unknown) {
   if (!owner) return idb.set(k, v);
-  return enqueue(k, async () => {
-    await request(k, "PUT", JSON.stringify(v));
+  // Notes and editor drafts are full snapshots. While a PUT is in flight,
+  // keep only the latest unsent snapshot. Updates and deletes are barriers.
+  const key = owner + "/" + k;
+  const draft = queued.get(key);
+  if (draft) {
+    draft.value = v;
+    return draft.done;
+  }
+  const batch = { value: v, done: Promise.resolve() };
+  batch.done = enqueue(k, async () => {
+    if (queued.get(key) === batch) queued.delete(key);
+    await request(k, "PUT", JSON.stringify(batch.value));
   });
+  if (/^(anvyrith|editor):/.test(k) || k === "prefs") queued.set(key, batch);
+  return batch.done;
 }
 export function del(k: string) {
   if (!owner) return idb.del(k);
@@ -47,8 +81,11 @@ export function del(k: string) {
 }
 export async function update<T>(k: string, fn: (old: T | undefined) => T) {
   if (!owner) return idb.update(k, fn);
+  const workspace = owner;
   return enqueue(k, async () => {
     const old = await (await request(k)).json();
+    if (workspace !== owner)
+      throw Error("Workspace changed. Reopen your document.");
     await request(k, "PUT", JSON.stringify(fn(old ?? undefined)));
   });
 }
