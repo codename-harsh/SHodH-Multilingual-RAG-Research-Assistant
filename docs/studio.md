@@ -55,6 +55,12 @@ Cloud records load on open. Writes are serialized per record in each tab. Concur
 - In Research mode choose Local text models to check installed [browser models](https://developer.chrome.com/docs/ai/prompt-api) or [local Ollama](https://docs.ollama.com/faq). Use OLLAMA_NO_CLOUD=1 and OLLAMA_ORIGINS=https://anvyrith.vercel.app on the device running Ollama and restart it. Keep it on loopback. Browser permissions may block access. No models are downloaded automatically. Only opt in on a trusted device. Local text mode uses up to eight excerpts. Visual analysis needs connected AI. Model changes are manual between providers. No personal Gemini or Groq keys are accepted.
 - Choose Explore Demo. Ask for a mind map, flashcards or quiz. These are deterministic source-based activities. Ask for a revision sheet, report or slides with AI. Edit and save the draft and check history. Press Ctrl+K to find passages. Use Edit PDF for overlays, page operations and undo. Page tools handles merging, rotation and extracting ranges. Check saved notes and citations after reopening.
 
+## Sign-in recovery
+
+If the Google account chooser was left open, return to the site and use **Continue with Google** again in the same tab. This creates a fresh request. Avoid reloading an old consent URL. If already signed in, use **Connect AI** → **Authorize OpenRouter** to retry just the AI connection. A new OpenRouter attempt replaces the previous one in that browser.
+
+For a release check, open `/?error=invalid_request&error_code=bad_oauth_state` on the configured site. The sign-in dialog should explain the expiry, clear the error from the URL, and wait for a click. Reloading should leave the dialog closed. Test Google and OpenRouter authorization separately with a free account.
+
 ## Checks
 
 ```powershell

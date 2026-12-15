@@ -21,6 +21,7 @@ import { localDocs, type Paper } from "@/lib/library";
 import { scope, request } from "@/lib/store";
 import { migrateGuest } from "@/lib/library";
 import { Dialog } from "@/components/ui/dialog";
+import { authReturn } from "@/lib/auth-return";
 
 type Profile = {
   enabled: boolean;
@@ -66,16 +67,10 @@ export function AuthGate({
   const request = useRef(0);
   useEffect(() => {
     scope(profile.id);
-    const notice = new URLSearchParams(location.search).get("account");
+    const notice = authReturn(location.href);
     if (notice) {
-      setReason(
-        notice === "link-failed"
-          ? "Your library is available. OpenRouter did not connect. Retry or continue with local tools."
-          : notice === "tier"
-            ? "This OpenRouter account could not be verified for free access. Local tools are available."
-            : "Authorization incomplete. Sign in or reconnect to retry.",
-      );
-      window.history.replaceState(null, "", location.pathname);
+      setReason(notice.message);
+      window.history.replaceState(window.history.state, "", notice.href);
       setOpen(true);
     }
     if (profile.id || profile.expired) {
@@ -196,6 +191,7 @@ export function AuthGate({
                 </p>
               </div>
             </div>
+            {reason && <p role="status">{reason}</p>}
             {(!profile.id
               ? ["google"]
               : profile.connected
@@ -266,7 +262,6 @@ export function AuthGate({
                 </form>
               </details>
             )}
-            {reason && <p role="status">{reason}</p>}
           </section>
         )}
         {!profile.id && !profile.expired && (

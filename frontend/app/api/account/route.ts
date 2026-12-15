@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { freeAccount } from "@/lib/router";
+import { googleFailure } from "@/lib/auth-return";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -31,10 +32,8 @@ async function authorize(id: string) {
     maxAge: 600,
   });
   const u = new URL("https://openrouter.ai/auth");
-  u.searchParams.set(
-    "callback_url",
-    origin + "/api/account?action=linked&state=" + state,
-  );
+  u.searchParams.set("callback_url", origin + "/api/account?action=linked");
+  u.searchParams.set("state", state);
   u.searchParams.set("code_challenge_method", "S256");
   u.searchParams.set(
     "code_challenge",
@@ -49,11 +48,11 @@ export async function GET(req: NextRequest) {
     code = p.get("code"),
     jar = await cookies();
   try {
-    if (!code)
+    if (!code || p.has("error") || p.has("error_code"))
       return route(
         p.get("action") === "linked"
           ? "/chat?account=link-failed"
-          : "/chat?account=error",
+          : "/chat?account=" + googleFailure(p),
       );
     if (p.get("action") === "signed") {
       const db = await server();
@@ -66,11 +65,18 @@ export async function GET(req: NextRequest) {
     if (p.get("action") === "linked") {
       const a = await account(),
         link = JSON.parse(jar.get("av-link")?.value || "null");
-      jar.delete("av-link");
-      if (!a || !link || link.id !== a.id || link.state !== p.get("state"))
+      if (!link) return route("/chat?account=link-expired");
+      if (
+        !a ||
+        link.id !== a.id ||
+        !link.state ||
+        link.state !== p.get("state")
+      )
         throw Error();
+      jar.delete("av-link");
       const r = await fetch("https://openrouter.ai/api/v1/auth/keys", {
         method: "POST",
+        redirect: "error",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code,
