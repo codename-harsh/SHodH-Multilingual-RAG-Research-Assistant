@@ -6,10 +6,11 @@ ANVYRITH combines a personal document studio with an optional shared FastAPI res
 
 ## Try the personal studio
 
-Choose **Try sample PDF**, ask “What is a thermocline?” or “झील के पानी की पारदर्शिता कैसे मापते हैं?” and open a source marker. Choose **Summary**, **Revision chart**, or **Notes** to turn the same material into study aids. Use **Sources** to add up to three other documents already imported into this browser.
+Choose **Explore Demo**, ask “What is a thermocline?” or “झील के पानी की पारदर्शिता कैसे मापते हैं?” and open a source marker. Choose **Summary**, **Revision chart**, or **Notes** to turn the same material into study aids. Use **Sources** to add up to three other documents already imported into this browser.
 
-- Files, annotations, project labels and up to 60 recent answers live in IndexedDB, scoped to the current browser profile and domain. Clearing site data removes them. Export notes before switching devices or domains.
-- Personal AI uses a same-origin Next.js server function on Vercel. It needs no running PC, tunnel or shared API. Only selected text, questions, optional note context and requested visual pages go to the server and Gemini. Avoid confidential material. Switch to **On device** for local extraction and keyword search.
+- For guests, files, annotations, project labels and up to 60 recent answers live in IndexedDB, scoped to the current browser profile and domain. Clearing site data removes them. Export notes before switching devices or domains.
+- Optional Google sign-in, private storage and personal OpenRouter authorization require the [account setup](docs/studio.md#account-setup).
+- Guest AI uses a same-origin Next.js server function on Vercel. It needs no running PC, tunnel or shared API. Only selected text, questions, optional note context and requested visual pages go to the server and Gemini. Avoid confidential material. Use the AI button and select **On device** for local extraction and keyword search.
 - [Studio setup, limits and test procedure](docs/studio.md) covers personal AI, discovery, local OCR and export.
 - The optional **Shared index** accepts PDFs for asynchronous ingestion and retrieval with Cohere, Qdrant and Gemini. It persists extracted text, vectors and query logs. Existing SHODH configuration and database names remain compatible.
 
@@ -187,7 +188,7 @@ The generation prompt requires:
 
 The two reference questions in `evaluation/golden_dataset/questions.json` exercise English and Hindi on the bundled Alpine Lakes PDF. This is a smoke test. For a broader benchmark, fill in `template.json` with reviewed answers and source IDs and replace `questions.json`.
 
-In **AI answers**, click **Try sample PDF** once and wait for indexing. Choose **Evaluation** and **Run evaluation**, or use the following command with the local stack running. Both consume provider quota.
+In **AI answers**, click **Explore Demo** once and wait for indexing. Choose **Evaluation** and **Run evaluation**, or use the following command with the local stack running. Both consume provider quota.
 
 ```bash
 docker compose exec backend python -m evaluation.run_eval
