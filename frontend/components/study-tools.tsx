@@ -2,7 +2,13 @@
 import { useState, useMemo, useEffect } from "react";
 import { Check, RotateCcw, ChevronRight, FileText } from "lucide-react";
 import type { LocalPaper, Passage } from "@/lib/library";
-import { concepts, flashcard, spread, stats, changes } from "@/lib/research";
+import {
+  concepts,
+  flashcard,
+  studyPassages,
+  stats,
+  changes,
+} from "@/lib/research";
 import { toast } from "sonner";
 import { readPaper } from "@/lib/library";
 
@@ -26,8 +32,15 @@ export function Revision({
   const [index, setIndex] = useState(0),
     [reveal, setReveal] = useState(false),
     [cards, setCards] = useState(initialCards);
-  const topics = useMemo(() => spread(rows, 40).map(flashcard), [rows]);
+  const topics = useMemo(() => studyPassages(rows, 40).map(flashcard), [rows]);
   const current = topics[index];
+  if (!current)
+    return (
+      <p>
+        No complete study sentences found. Select a different chapter or check
+        the extracted text.
+      </p>
+    );
   const count = topics.filter((t) => done.includes(t.p.chunk_id)).length;
   function toggle(id: string) {
     setDone(done.includes(id) ? done.filter((x) => x !== id) : [...done, id]);
@@ -50,7 +63,7 @@ export function Revision({
       </div>
       <small>
         {count} of {topics.length} reviewed ·{" "}
-        {rows.length > 40 ? "Sampled passages" : "Source passages"}
+        {rows.length > topics.length ? "Selected passages" : "Source passages"}
       </small>
       {cards ? (
         <div className="flash">

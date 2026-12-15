@@ -1,7 +1,7 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Dialog } from "./ui/dialog";
-import { flashcard, spread, locationLabel } from "@/lib/research";
+import { flashcard, studyPassages, locationLabel } from "@/lib/research";
 import { quizRows } from "@/lib/intent";
 import { localLogs, type Passage, type Paper, type Entry } from "@/lib/library";
 import { download } from "@/lib/outputs";
@@ -17,8 +17,18 @@ export function Quiz({
   done: string[];
   change: (ids: string[]) => void;
 }) {
-  const qs = quizRows(spread(rows, 24), flashcard);
+  const qs = useMemo(
+    () => quizRows(studyPassages(rows, 48), flashcard),
+    [rows],
+  );
   const [answers, set] = useState<Record<number, string>>({});
+  if (!qs.length)
+    return (
+      <p>
+        No usable questions found. Choose another chapter or check the extracted
+        text.
+      </p>
+    );
   return (
     <>
       <h2>Practice quiz</h2>

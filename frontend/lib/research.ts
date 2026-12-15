@@ -115,14 +115,83 @@ export function excerpt(p: Passage) {
     Math.sqrt(s.length + 50);
   return sentences.sort((a, b) => score(b) - score(a))[0] || p.text_snippet;
 }
+function definedTerm(sentence: string) {
+  // Prefer the actual defined term over a long incidental word.
+  const word =
+    sentence.match(
+      /\b(?:called|defined as) (?:an? )?([\p{L}\p{M}]{3,})(?=\s*[,.;]|\s+of\b)/iu,
+    )?.[1] ??
+    sentence.match(/\b([A-Z]{2,}\d*)\s*,\s*which\b/)?.[1] ??
+    sentence.match(
+      /\b(?:is an? |(?:is|are) (?=\w+ *, which))([\p{L}\p{M}]{3,})(?=\s*[,.;]|\s+(?:of|which)\b)/iu,
+    )?.[1] ??
+    sentence.match(/^([\p{L}\p{M}]{3,}): /u)?.[1];
+  return word?.toLowerCase();
+}
 export function flashcard(p: Passage) {
-  const idea = excerpt(p);
-  const term = concepts(idea).find((k) => idea.toLowerCase().includes(k));
+  const sentences = p.text_snippet
+    .split(/(?<=[.?!।。])\s+|\n+/u)
+    .map((s) =>
+      s
+        .replace(/^\d+\s+Chapter\s+\d+\.\s*/i, "")
+        .replace(/^[\p{L} ]{2,40} \d{1,3} (?=[A-Z])/u, "")
+        .replace(/^\d+\.\d+ [^.!?]{2,50}? (?=(?:A|An|The|This) [a-z])/u, "")
+        .trim(),
+    )
+    .filter(
+      (s) =>
+        s.length >= 24 &&
+        s.length <= 300 &&
+        !/https?:|>>>|\. \. \.|^(?:\d+\.)?\d+\.?\s+(?:exercise|chapter)|^chapter \d+/i.test(
+          s,
+        ),
+    );
+  const score = (s: string) =>
+    Number(!!definedTerm(s)) * 7 +
+    Number(
+      /\b(?:is a|means|is called|refers to|defined as|is an|represents|are called)\b/i.test(
+        s,
+      ),
+    ) *
+      5 +
+    Number(/^[\p{L}\p{M}]/u.test(s)) * 2 +
+    Number(/[.!।。]$/.test(s)) +
+    Number(s.length < 180) -
+    Number(/(?:\?|(?:section|figure|chapter)\s+\d+\.)$/i.test(s)) * 5;
+  const idea = sentences.sort((a, b) => score(b) - score(a))[0] || excerpt(p);
+  const tokens = new Set(idea.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu));
+  const term = [definedTerm(idea), ...concepts(idea, 16)].find(
+    (k) =>
+      k &&
+      tokens.has(k) &&
+      !stop.has(k) &&
+      !/^(?:chapter|section|exercise|example|figure|following|another|something|before|after|because|different|instead|called|otherwise|means|actually|sometimes|immediately|documentation|continuing|potentially|really|certainly|someone|possible|description|suppose|important|necessary|describe|nothing|everything)$/.test(
+        k,
+      ),
+  );
   const key = term || idea.match(/[\p{L}\p{M}\p{N}]+/u)?.[0] || idea;
   const quiz = idea.replace(/[\p{L}\p{M}\p{N}]+/gu, (word) =>
     word.toLowerCase() === key.toLowerCase() ? "______" : word,
   );
   return { p, idea, key, quiz: quiz === idea ? "______" : quiz };
+}
+export function studyPassages(rows: Passage[], limit: number) {
+  const seen = new Set<string>();
+  const eligible = rows.filter((p) => {
+    if (p.text_snippet.length < 24) return false;
+    const { idea, quiz } = flashcard(p);
+    if (
+      idea.length > 320 ||
+      !/[^\d\s._-]/u.test(quiz) ||
+      !quiz.includes("______") ||
+      seen.has(quiz) ||
+      /https?:|>>>|(?:\.\s*){5}|^[\d\s]*Chapter \d+\.\s+\S+$/i.test(idea)
+    )
+      return false;
+    seen.add(quiz);
+    return true;
+  });
+  return spread(eligible, limit);
 }
 export function locationLabel(name?: string, short = false) {
   if (!name || /\.pdf$/i.test(name)) return short ? "p." : "Page";

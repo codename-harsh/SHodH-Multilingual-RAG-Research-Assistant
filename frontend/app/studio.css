@@ -205,6 +205,30 @@ option {
   background: #ffe187;
   color: #242b38;
 }
+.study-scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px clamp(12px, 1.4vw, 20px);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.study-scope select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 165px;
+}
+.study-scope button {
+  font-weight: 600;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.study-scope button:hover {
+  background: var(--surface);
+}
 .content {
   padding: clamp(18px, 2.2vw, 36px);
   line-height: 1.7;

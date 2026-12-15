@@ -2,7 +2,10 @@
 import { locationLabel } from "@/lib/research";
 import { Palette, Quiz, Tabs, Artifact } from "./tools";
 import {
-  chapterHeading,
+  chapterNumber,
+  chapters,
+  requestedChapter,
+  chapterSequence,
   intent,
   selectChapter,
   studyFollowUp,
@@ -15,7 +18,7 @@ import {
   type WebSource,
 } from "@/lib/web-search";
 import { loadPDF, paint } from "@/lib/imports";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { get, set } from "@/lib/store";
 import {
   ArrowUp,
@@ -174,7 +177,9 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   const [palette, commands] = useState(false),
     [wide, widen] = useState(false),
     [split, resize] = useState(51),
-    [study, subset] = useState<Passage[]>(),
+    [scope, setScope] = useState<number | undefined>(() =>
+      chapterNumber(initial.at(-1)?.chapter || ""),
+    ),
     [cards, cardView] = useState(false);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
@@ -198,6 +203,22 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   const ids = book.others.filter((id) => docs.some((d) => d.id === id));
   const current = otherSource || source;
   const active = turns.at(-1);
+  const sections = useMemo(() => chapters(source?.passages ?? []), [source]);
+  const section = sections.find((s) => s.num === scope);
+  const study = useMemo(
+    () =>
+      section ? source?.passages.slice(section.start, section.end) : undefined,
+    [source, section],
+  );
+  function chooseScope(num: number | undefined) {
+    setScope(num);
+    setError("");
+    const start = sections.find((s) => s.num === num)?.start;
+    if (start !== undefined && source) {
+      openOther(undefined);
+      go(source.passages[start].page);
+    }
+  }
   function change(patch: Partial<Book>) {
     const next = { ...latestBook.current, ...patch };
     latestBook.current = next;
@@ -236,7 +257,10 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     };
   }, [paper.id]);
   useEffect(() => {
-    if (initial.length) setTurns(initial);
+    if (initial.length) {
+      setTurns(initial);
+      setScope(chapterNumber(initial.at(-1)?.chapter || ""));
+    }
   }, [initial]);
   useEffect(() => {
     if (tab === "chat" && turns.length)
@@ -246,7 +270,6 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         ?.scrollIntoView({ block: "nearest" });
   }, [turns, tab]);
   function select(t: Tab) {
-    subset(undefined);
     cardView(false);
     setTab(t);
     show(false);
@@ -364,6 +387,28 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       reviewSearch(q);
       return;
     }
+    let number = scope;
+    if (
+      !webQuery &&
+      !visual &&
+      ["chat", "lesson", "topics", "summary", "sheet"].includes(job)
+    ) {
+      try {
+        number = requestedChapter(q, scope, sections);
+      } catch (e) {
+        setError((e as Error).message);
+        return;
+      }
+      if (number !== undefined && !sections.some((s) => s.num === number)) {
+        setError(
+          "Chapter " +
+            number +
+            " was not found. Choose a detected chapter or ask about a topic.",
+        );
+        return;
+      }
+      if (number !== scope) chooseScope(number);
+    }
     if (job === "chat" && !webQuery) {
       const kind = intent(q);
       if (
@@ -372,13 +417,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         kind === "quiz" ||
         kind === "revision"
       ) {
-        const rows = selectChapter(q, source.passages);
-        if (!rows.length) {
-          setError("No matching chapter heading. Try the whole document.");
-          return;
-        }
         select(kind === "cards" ? "revision" : kind);
-        subset(rows);
         cardView(kind === "cards");
         ask("");
         return;
@@ -468,10 +507,23 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         : [source, ...(await Promise.all(ids.map(readPaper)))];
       if (files.some((f) => !f))
         throw Error("A selected source is missing. Check your library.");
-      const chapter = teaching
-        ? (chapterHeading(q)?.[0] ??
-          (studyFollowUp(q) ? active?.chapter : undefined))
-        : undefined;
+      const chapter =
+        !visual &&
+        !webQuery &&
+        number !== undefined &&
+        (teaching || ["summary", "sheet", "chat"].includes(job))
+          ? "Chapter " + number
+          : undefined;
+      const scopedQuestion = chapter
+        ? (
+            chapter +
+            " only. " +
+            (chapterSequence(q)
+              ? "Teach this chapter now and wait before moving on. "
+              : "") +
+            q
+          ).slice(0, 4000)
+        : q;
       const all = (files as LocalPaper[]).flatMap((f) =>
         (visual
           ? [visual]
@@ -525,7 +577,10 @@ export default function Studio({ paper, initial, start, exit }: Props) {
           "Open the sources below to check the original text. Switch to AI for a synthesis.";
       } else if (excerptMode) {
         if (job === "summary") {
-          const tips = spread(source.passages, 8);
+          const tips = spread(
+            all.filter((p) => p.doc_id === source.id),
+            8,
+          );
           citations = tips.map((p) => ({
             ...p,
             filename: source.filename,
@@ -565,7 +620,8 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         let candidates = shortlist(
           all,
           webQuery || q,
-          !["chat", "verify", "viva", "lesson"].includes(job),
+          !["chat", "verify", "viva", "lesson"].includes(job) ||
+            (job === "lesson" && !!chapter),
         );
         if (engine)
           candidates = (files as LocalPaper[]).flatMap((f) =>
@@ -598,7 +654,10 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         if (
           (job === "chat" || teaching) &&
           active?.model?.match(/gemini|OpenRouter|Browser AI|Ollama/) &&
-          active.conversation === conversation
+          active.conversation === conversation &&
+          (webQuery ||
+            chapterNumber(active.chapter || "") ===
+              chapterNumber(chapter || ""))
         ) {
           prior +=
             "\nPrevious question and answer for resolving follow-ups only: " +
@@ -647,7 +706,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               data = await deviceAnswer(
                 engine,
                 stage,
-                q,
+                scopedQuestion,
                 sources,
                 prior,
                 web.length,
@@ -671,7 +730,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                   webCount: web.length,
                   question: webQuery
                     ? (q + "\nWeb search: " + webQuery).slice(0, 4000)
-                    : q,
+                    : scopedQuestion,
                   prior: prior.slice(-5400),
                   job: stage,
                   image,
@@ -702,6 +761,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             );
             prior += "\n" + stage + "\n" + data.answer.slice(0, 1250);
             model =
+              (chapter ? chapter + " · " : "") +
               data.model +
               " · " +
               (web.length
@@ -1009,6 +1069,64 @@ export default function Studio({ paper, initial, start, exit }: Props) {
           }}
         />
         <div className="work column">
+          {!!sections.length &&
+            ["chat", "summary", "revision", "quiz", "map"].includes(tab) && (
+              <div className="study-scope">
+                <select
+                  aria-label="Study chapter"
+                  disabled={busy}
+                  value={section?.num ?? ""}
+                  onChange={(e) =>
+                    chooseScope(
+                      e.target.value === ""
+                        ? undefined
+                        : Number(e.target.value),
+                    )
+                  }
+                >
+                  <option value="">Whole document</option>
+                  {sections.map((s) => (
+                    <option key={s.num} value={s.num}>
+                      Chapter {s.num} · {locationLabel(source.filename, true)}{" "}
+                      {source.passages[s.start].page}–
+                      {source.passages[s.end - 1].page}
+                    </option>
+                  ))}
+                </select>
+                {mode && tab === "chat" && (
+                  <>
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        run(
+                          "lesson",
+                          section
+                            ? "Teach me Chapter " +
+                                section.num +
+                                " in detail with worked examples and practice questions."
+                            : "Teach me chapter by chapter with examples and practice questions.",
+                        )
+                      }
+                    >
+                      Teach me
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        run(
+                          "topics",
+                          "Find important topics" +
+                            (section ? " in Chapter " + section.num : "") +
+                            " and explain how to revise them.",
+                        )
+                      }
+                    >
+                      Important topics
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           <div className="scroll content" ref={scroll}>
             {mode && (tab === "summary" || tab === "research") && (
               <small>
@@ -1175,7 +1293,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                 <h2>Summary</h2>
                 <p>
                   {mode
-                    ? "Summarize a representative selection of up to 32 passages across selected sources."
+                    ? "Summarize up to 32 passages from the selected scope."
                     : "Extract key sentences from up to eight passages of the open document."}
                 </p>
                 {mode && (
@@ -1213,6 +1331,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             )}
             {tab === "quiz" && (
               <Quiz
+                key={scope ?? "all"}
                 rows={study || source.passages}
                 go={jump}
                 done={book.quiz || []}
@@ -1222,7 +1341,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             {tab === "revision" && (
               <Revision
                 initialCards={cards}
-                key={String(cards)}
+                key={String(cards) + ":" + scope}
                 unit={locationLabel(source.filename, true)}
                 rows={study || source.passages}
                 done={book.done}
@@ -1233,6 +1352,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             )}
             {tab === "map" && (
               <MapView
+                key={scope ?? "all"}
                 unit={locationLabel(source.filename, true)}
                 rows={study || source.passages}
                 go={jump}
