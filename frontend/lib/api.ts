@@ -22,7 +22,7 @@ export function endpoint() {
   return "";
 }
 
-export const keyName = () => "shodh:key:" + endpoint();
+export const keyName = () => "anvyrith:key:" + endpoint();
 export async function api<T>(
   path: string,
   init: RequestInit = {},

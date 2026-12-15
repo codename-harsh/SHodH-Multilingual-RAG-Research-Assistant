@@ -44,6 +44,7 @@ import { Answer } from "./desk";
 import {
   readPaper,
   logEntry,
+  updateLogs,
   type Paper,
   type LocalPaper,
   type Passage,
@@ -1033,14 +1034,11 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                           setTurns((old) =>
                             old.map((row) => (row.id === e.id ? next : row)),
                           );
-                          void import("@/lib/store")
-                            .then(({ update }) =>
-                              update<Entry[]>("shodh-history", (old) =>
-                                (old || []).map((row) =>
-                                  row.id === e.id ? next : row,
-                                ),
-                              ),
-                            )
+                          void updateLogs((old) =>
+                            (old || []).map((row) =>
+                              row.id === e.id ? next : row,
+                            ),
+                          )
                             .then(() => toast.success("Draft saved"))
                             .catch(() => toast.error("Could not save draft"));
                         }}

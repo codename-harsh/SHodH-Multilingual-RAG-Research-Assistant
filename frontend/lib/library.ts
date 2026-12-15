@@ -1,11 +1,11 @@
 import {
-  createStore,
   get as localGet,
   set as localSet,
   del as localDel,
   values,
 } from "idb-keyval";
 import { get, set, del, update, identity, request } from "./store";
+import { papers, guestHistoryKey, historyKey } from "./workspace-keys";
 
 export type Passage = {
   web?: { url: string; date?: string };
@@ -42,7 +42,6 @@ export type Entry = {
   created_at: string;
   model?: string;
 };
-const papers = () => createStore("shodh-papers", "pdf");
 const size = 2800000;
 type Metadata = Paper & { parts: number; scans?: number; pages?: number };
 const guest = () => identity() === "guest";
@@ -61,7 +60,7 @@ async function saveCloud(p: LocalPaper) {
   await set("doc:" + p.id, { ...meta, parts });
 }
 export async function readPaper(id: string): Promise<LocalPaper | undefined> {
-  if (guest()) return localGet(id, papers());
+  if (guest()) return localGet(id, await papers());
   const meta = await get<Metadata>("doc:" + id);
   if (!meta) return;
   if (!Number.isInteger(meta.parts) || meta.parts > 15)
@@ -79,7 +78,7 @@ export async function readPaper(id: string): Promise<LocalPaper | undefined> {
 }
 export async function migrateGuest() {
   if (guest()) throw Error("Sign in first");
-  for (const p of await values<LocalPaper>(papers())) {
+  for (const p of await values<LocalPaper>(await papers())) {
     if (!(await get("doc:" + p.id))) await saveCloud(p);
     for (const k of ["anvyrith:" + p.id, "editor:" + p.id]) {
       const v = await localGet(k);
@@ -90,9 +89,9 @@ export async function migrateGuest() {
     const v = await localGet(k);
     if (v && !(await get(k))) await set(k, v);
   }
-  const logs = await localGet<Entry[]>("shodh-history");
+  const logs = await localGet<Entry[]>(await guestHistoryKey());
   if (logs)
-    await update<Entry[]>("shodh-history", (old) =>
+    await update<Entry[]>(historyKey, (old) =>
       [
         ...(old || []),
         ...logs.filter((x) => !old?.some((y) => x.id === y.id)),
@@ -103,7 +102,7 @@ export const localDocs = async () =>
   (
     await Promise.all(
       (guest()
-        ? await values<LocalPaper>(papers())
+        ? await values<LocalPaper>(await papers())
         : ((await (await request("list")).json()) as Metadata[])
       ).map(async ({ id, filename, status, n_chunks, uploaded_at }) => ({
         project: (await get<{ project: string }>("anvyrith:" + id))?.project,
@@ -115,14 +114,16 @@ export const localDocs = async () =>
       })),
     )
   ).sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
+const logsKey = () => (guest() ? guestHistoryKey() : historyKey);
 export const localLogs = async () =>
-  (await get<Entry[]>("shodh-history")) ?? [];
+  (await get<Entry[]>(await logsKey())) ?? [];
+export const updateLogs = async (
+  change: (old: Entry[] | undefined) => Entry[],
+) => update<Entry[]>(await logsKey(), change);
 export const logEntry = (entry: Entry) =>
-  update<Entry[]>("shodh-history", (old) =>
-    [entry, ...(old ?? [])].slice(0, 60),
-  );
+  updateLogs((old) => [entry, ...(old ?? [])].slice(0, 60));
 export async function removePaper(id: string) {
-  if (guest()) await localDel(id, papers());
+  if (guest()) await localDel(id, await papers());
   else {
     const meta = await get<Metadata>("doc:" + id);
     for (let i = 0; i < Math.min(meta?.parts || 0, 15); i++)
@@ -131,7 +132,7 @@ export async function removePaper(id: string) {
   }
   await del("editor:" + id);
   await del("anvyrith:" + id);
-  await update<Entry[]>("shodh-history", (old) =>
+  await updateLogs((old) =>
     (old ?? []).filter(
       (entry) =>
         entry.doc_id !== id && !entry.citations?.some((c) => c.doc_id === id),
@@ -173,7 +174,7 @@ export async function indexPDF(
     uploaded_at: new Date().toISOString(),
     status: "complete",
   };
-  if (guest()) await localSet(id, record, papers());
+  if (guest()) await localSet(id, record, await papers());
   else await saveCloud(record);
   return id;
 }

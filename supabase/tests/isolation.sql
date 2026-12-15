@@ -23,10 +23,10 @@ insert into auth.users values
  ('22222222-2222-2222-2222-222222222222');
 set role authenticated;
 set test.uid = '11111111-1111-1111-1111-111111111111';
-insert into public.studio_objects(name,payload) values ('shodh-history','[1]');
+insert into public.studio_objects(name,payload) values ('anvyrith-history','[1]');
 insert into storage.objects values ('research',auth.uid()::text||'/sample');
 set test.uid = '22222222-2222-2222-2222-222222222222';
-insert into public.studio_objects(name,payload) values ('shodh-history','[2]');
+insert into public.studio_objects(name,payload) values ('anvyrith-history','[2]');
 do $$
 begin
   if (select count(*) from public.studio_objects) <> 1 or

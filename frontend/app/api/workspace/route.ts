@@ -2,6 +2,7 @@ import { account, origin } from "@/lib/server-account";
 import { NextRequest } from "next/server";
 import { catalogue } from "@/lib/router";
 import { eligible } from "@/lib/routing";
+import { historyKey, previousHistoryKey } from "@/lib/workspace-keys";
 async function handle(r: NextRequest) {
   try {
     const a = await account();
@@ -12,7 +13,7 @@ async function handle(r: NextRequest) {
       (r.method !== "GET" && r.headers.get("origin") !== origin)
     )
       return new Response(null, { status: 403 });
-    const key = r.nextUrl.searchParams.get("k") || "";
+    let key = r.nextUrl.searchParams.get("k") || "";
     const result = (v: unknown) =>
       Response.json(v, { headers: { "Cache-Control": "private, no-store" } });
     if (key === "models")
@@ -30,8 +31,17 @@ async function handle(r: NextRequest) {
       if (error) throw Error();
       return result(data.map((row) => row.payload));
     }
-    if (
-      !/^(?:doc:[a-f0-9]{64}|file:[a-f0-9]{64}-[0-9]{1,2}|anvyrith:[a-f0-9]{64}|editor:[a-f0-9]{64}|shodh-history|anvyrith-reading|anvyrith-alerts|prefs)$/.test(
+    // Keep one history per owner, including requests from tabs opened before deployment.
+    if (key === previousHistoryKey || key === historyKey) {
+      const { data, error } = await table
+        .select("name")
+        .eq("owner", a.id)
+        .eq("name", previousHistoryKey)
+        .maybeSingle();
+      if (error) throw Error();
+      key = data ? previousHistoryKey : historyKey;
+    } else if (
+      !/^(?:doc:[a-f0-9]{64}|file:[a-f0-9]{64}-[0-9]{1,2}|anvyrith:[a-f0-9]{64}|editor:[a-f0-9]{64}|anvyrith-reading|anvyrith-alerts|prefs)$/.test(
         key,
       )
     )

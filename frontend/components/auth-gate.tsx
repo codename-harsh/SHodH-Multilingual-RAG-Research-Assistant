@@ -22,6 +22,7 @@ import { scope, request } from "@/lib/store";
 import { migrateGuest } from "@/lib/library";
 import { Dialog } from "@/components/ui/dialog";
 import { authReturn } from "@/lib/auth-return";
+import { readPreference } from "@/lib/workspace-keys";
 
 type Profile = {
   enabled: boolean;
@@ -80,7 +81,11 @@ export function AuthGate({
       return;
     }
     setHost(endpoint());
-    setAI(!!endpoint() && sessionStorage.getItem("shodh:mode") === endpoint());
+    if (endpoint()) readPreference(sessionStorage, keyName());
+    setAI(
+      !!endpoint() &&
+        readPreference(sessionStorage, "anvyrith:mode") === endpoint(),
+    );
     setReady(true);
   }, [profile.id, profile.expired, profile.connected]);
   const refresh = useCallback(async () => {
@@ -99,7 +104,7 @@ export function AuthGate({
     if (ready) void refresh();
   }, [refresh, ready]);
   function change(next: boolean) {
-    sessionStorage.setItem("shodh:mode", next ? host : "browser");
+    sessionStorage.setItem("anvyrith:mode", next ? host : "browser");
     if (!next) sessionStorage.removeItem(keyName());
     setKey("");
     setReason("");
@@ -169,11 +174,7 @@ export function AuthGate({
         {profile.enabled && (
           <section className="account-tools">
             <div className="account-heading">
-              {profile.id ? (
-                <Cloud aria-hidden />
-              ) : (
-                <UserRound aria-hidden />
-              )}
+              {profile.id ? <Cloud aria-hidden /> : <UserRound aria-hidden />}
               <div>
                 <strong>
                   {profile.expired
