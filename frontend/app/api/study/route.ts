@@ -320,12 +320,19 @@ export async function POST(req: Request) {
         "No verified free model fits this request. Shorten your input or use on-device search.",
         503,
       );
+    if (error instanceof Error && error.message === "busy")
+      return fail(
+        "The selected free models are busy. Wait a minute or choose another free model in AI Connected.",
+        503,
+      );
     if (
       (error instanceof Upstream && error.status === 429) ||
       (error instanceof Error && error.message === "quota")
     )
       return fail(
-        "AI quota reached. Try later or use the on-device tools.",
+        route === "personal"
+          ? "OpenRouter is limiting requests. Wait at least a minute before retrying. If the daily limit is reached, use on-device tools until it resets."
+          : "AI quota reached. Try later or use the on-device tools.",
         429,
       );
     if (error instanceof Error && error.name === "TimeoutError")

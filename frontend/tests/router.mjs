@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { access, eligible, shortlistModels } from "../lib/routing.ts";
+import {
+  access,
+  eligible,
+  shortlistModels,
+  upstreamBusy,
+  cooldown,
+} from "../lib/routing.ts";
 const m = {
   id: "org/research:free",
   pricing: { prompt: "0", completion: "0" },
@@ -41,6 +47,31 @@ test("vision and context eligibility", () => {
   assert.ok(eligible(m, false, 8192));
   assert.ok(!eligible(m, true, 8192));
   assert.ok(!eligible(m, false, 65536));
+});
+test("avoid tool-only models and distinguish upstream capacity from a shared limit", () => {
+  assert.equal(
+    eligible({ ...m, id: "scaledown/toolcall:free" }, false, 8192),
+    false,
+  );
+  const upstream = {
+    message: "This model is temporarily rate-limited upstream.",
+  };
+  assert.ok(upstreamBusy(upstream, new Headers()));
+  for (const headers of [
+    { "retry-after": "5" },
+    { "x-ratelimit-remaining": "0" },
+  ])
+    assert.equal(upstreamBusy(upstream, new Headers(headers)), false);
+  for (const message of [
+    "Requests per day exceeded",
+    "Rate limit exceeded",
+    "Daily quota exceeded",
+    "",
+  ])
+    assert.equal(upstreamBusy({ message }, new Headers()), false);
+  assert.equal(cooldown("180", 4000), 184000);
+  assert.equal(cooldown(new Date(184000).toUTCString(), 4000), 184000);
+  assert.equal(cooldown(null, 4000), 64000);
 });
 
 import { intent, selectChapter, quizRows } from "../lib/intent.ts";
