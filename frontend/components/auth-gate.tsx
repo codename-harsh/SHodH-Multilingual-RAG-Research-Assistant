@@ -64,8 +64,47 @@ export function AuthGate({
   const [key, setKey] = useState("");
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState(false);
+  const [opening, setOpening] = useState("");
   const [ready, setReady] = useState(false);
   const request = useRef(0);
+  useEffect(() => {
+    if (!opening) return;
+    const reset = () => setOpening("");
+    const timer = window.setTimeout(() => {
+      reset();
+      setReason(
+        "This tab hasn't redirected. Check your connection and try again.",
+      );
+    }, 16000);
+    window.addEventListener("pageshow", reset);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pageshow", reset);
+    };
+  }, [opening]);
+  async function startLogin(action: string) {
+    if (opening) return;
+    const provider = action === "google" ? "Google" : "OpenRouter";
+    setOpening(provider);
+    setReason("");
+    try {
+      const response = await fetch("/api/account?action=" + action, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        redirect: "error",
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw Error();
+      const url = new URL((await response.json()).url);
+      if (url.protocol !== "https:") throw Error();
+      window.location.assign(url.href);
+    } catch {
+      setOpening("");
+      setReason(
+        "Couldn't open " + provider + ". Check your connection and try again.",
+      );
+    }
+  }
   useEffect(() => {
     scope(profile.id);
     const notice = authReturn(location.href);
@@ -167,7 +206,7 @@ export function AuthGate({
       <Dialog
         open={open}
         onClose={() => {
-          if (!pending) setOpen(false);
+          if (!pending && !opening) setOpen(false);
         }}
         title="Workspace & AI"
       >
@@ -203,17 +242,27 @@ export function AuthGate({
                 key={action}
                 method="post"
                 action={"/api/account?action=" + action}
+                onSubmit={(e) => {
+                  if (action === "disconnect") return;
+                  e.preventDefault();
+                  void startLogin(action);
+                }}
               >
                 <button
+                  type="submit"
+                  disabled={!!opening || pending}
+                  aria-busy={!!opening}
                   className={
                     action === "disconnect" ? "chip" : "primary account-action"
                   }
                 >
-                  {action === "google"
-                    ? "Continue with Google"
-                    : action === "connect"
-                      ? "Authorize OpenRouter"
-                      : "Disconnect OpenRouter"}
+                  {opening
+                    ? "Opening " + opening + " in this tab…"
+                    : action === "google"
+                      ? "Continue with Google"
+                      : action === "connect"
+                        ? "Authorize OpenRouter"
+                        : "Disconnect OpenRouter"}
                   {action !== "disconnect" && (
                     <ArrowUpRight size={16} aria-hidden />
                   )}

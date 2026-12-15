@@ -21,9 +21,17 @@ function route(path: string) {
     },
   });
 }
-function authorize(id: string) {
+function startResponse(url: string, json: boolean) {
+  return json
+    ? NextResponse.json(
+        { url },
+        { headers: { "Cache-Control": "private, no-store" } },
+      )
+    : route(url);
+}
+function authorize(id: string, json = false) {
   const { url, cookie } = startLink(origin!, id);
-  const res = route(url.href);
+  const res = startResponse(url.href, json);
   res.cookies.set("av-link", cookie, { ...options, maxAge: 1200 });
   return res;
 }
@@ -60,6 +68,9 @@ export async function POST(req: NextRequest) {
   )
     return new Response(null, { status: 403 });
   const action = req.nextUrl.searchParams.get("action");
+  const json =
+    req.headers.get("accept") === "application/json" &&
+    (action === "google" || action === "connect");
   try {
     const db = await server();
     if (action === "logout") {
@@ -79,11 +90,15 @@ export async function POST(req: NextRequest) {
         },
       });
       if (error || !data.url) throw Error();
-      return route(data.url);
+      if (
+        new URL(data.url).origin !== new URL(process.env.SUPABASE_URL!).origin
+      )
+        throw Error();
+      return startResponse(data.url, json);
     }
     const a = await account();
     if (!a) throw Error();
-    if (action === "connect") return authorize(a.id);
+    if (action === "connect") return authorize(a.id, json);
     if (action === "disconnect") {
       (await cookies()).delete("av-link");
       const { error } = await admin()
@@ -110,6 +125,7 @@ export async function POST(req: NextRequest) {
       return route("/");
     }
   } catch {
+    if (json) return new Response(null, { status: 503 });
     return route("/chat?account=error");
   }
   return new Response(null, { status: 400 });
