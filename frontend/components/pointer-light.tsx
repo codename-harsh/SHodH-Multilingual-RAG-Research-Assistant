@@ -14,6 +14,8 @@ export function PointerLight() {
     const ctx = el.getContext("2d");
     if (!ctx) return;
     const points: Point[] = [];
+    const ripples: (Point & { dark: boolean })[] = [];
+    const pulseLife = gentle ? 240 : 620;
     const life = gentle ? 400 : 540;
     let frame = 0;
     let latest: Point | undefined;
@@ -24,6 +26,7 @@ export function PointerLight() {
       frame = 0;
       latest = undefined;
       points.length = 0;
+      ripples.length = 0;
       ctx.clearRect(0, 0, el.width, el.height);
     };
     const resize = () => {
@@ -35,17 +38,40 @@ export function PointerLight() {
     };
     const draw = (now: number) => {
       frame = 0;
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      while (ripples.length && now - ripples[0].at >= pulseLife)
+        ripples.shift();
+      for (const ring of ripples) {
+        const progress = Math.max(0, (now - ring.at) / pulseLife);
+        const fade = (1 - progress) ** 1.5;
+        const radius = 5 + (gentle ? 8 : 43) * (1 - (1 - progress) ** 3);
+        ctx.strokeStyle = ring.dark ? "#007341" : "#43ff9b";
+        for (const [width, opacity] of [
+          [8, 0.12],
+          [1.6, 0.95],
+        ]) {
+          ctx.globalAlpha = opacity * fade;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.arc(ring.x, ring.y, radius, 0, 2 * Math.PI);
+          ctx.stroke();
+        }
+        if (!gentle && progress > 0.12) {
+          ctx.lineWidth = 1;
+          ctx.globalAlpha = 0.6 * fade;
+          ctx.strokeStyle = ring.dark ? "#005830" : "#eafff3";
+          ctx.beginPath();
+          ctx.arc(ring.x, ring.y, radius * progress, 0, 2 * Math.PI);
+          ctx.stroke();
+        }
+      }
+      if (ripples.length) frame = requestAnimationFrame(draw);
       if (!latest) return;
       const head = latest;
       const age = Math.max(0, now - head.at);
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
-      if (age >= life) {
-        points.length = 0;
-        return;
-      }
-      if (points.at(-1) !== head) points.push(head);
+      if (age < life && points.at(-1) !== head) points.push(head);
       while (points.length && now - points[0].at > life) points.shift();
-      const alpha = 1 - age / life;
+      const alpha = Math.max(0.42, 1 - age / life);
       const glow = darkInk ? "#00934e" : "#22ff84";
       const ink = darkInk ? "#004525" : "#f4fff9";
       ctx.lineCap = "round";
@@ -98,18 +124,23 @@ export function PointerLight() {
         ctx.lineWidth = 1.2;
         ctx.stroke();
       }
-      frame = requestAnimationFrame(draw);
+      if (!frame && age < life) frame = requestAnimationFrame(draw);
     };
+    const quiet = (e: PointerEvent) =>
+      !(e.target instanceof Element) ||
+      !!e.target.closest(
+        "input,textarea,[contenteditable],.reader,.editor-av,article p,dialog,.studio-grid",
+      );
+    const onLight = (e: PointerEvent) =>
+      document.documentElement.classList.contains("day") &&
+      e.target instanceof Element &&
+      !e.target.closest(".hero-av,.showcase .mast");
     const move = (e: PointerEvent) => {
-      if (
-        e.pointerType !== "mouse" ||
-        e.buttons ||
-        !(e.target instanceof Element) ||
-        e.target.closest(
-          "input,textarea,[contenteditable],.reader,.editor-av,article p,dialog,.studio-grid",
-        )
-      ) {
-        if (latest) reset();
+      if (e.pointerType !== "mouse") return;
+      if (quiet(e) || !(e.target instanceof Element)) {
+        latest = undefined;
+        points.length = 0;
+        if (!frame) frame = requestAnimationFrame(draw);
         return;
       }
       const now = performance.now();
@@ -122,21 +153,39 @@ export function PointerLight() {
       latest = { x: e.clientX, y: e.clientY, at: now };
       if (!points.length) points.push(latest);
       overLink = !!e.target.closest("a,button,[role=button]");
-      darkInk =
-        document.documentElement.classList.contains("day") &&
-        !e.target.closest(".hero-av,.showcase .mast");
+      darkInk = onLight(e);
       if (!frame) frame = requestAnimationFrame(draw);
+    };
+    const press = (e: PointerEvent) => {
+      if (e.button !== 0 || quiet(e)) return;
+      if (e.pointerType === "mouse") move(e);
+      if (ripples.length >= 5) ripples.shift();
+      ripples.push({
+        x: e.clientX,
+        y: e.clientY,
+        at: performance.now(),
+        dark: onLight(e),
+      });
+      if (!frame) frame = requestAnimationFrame(draw);
+    };
+    const leave = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") reset();
     };
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", move, { passive: true });
-    document.documentElement.addEventListener("pointerleave", reset);
+    window.addEventListener("pointerdown", press, {
+      passive: true,
+      capture: true,
+    });
+    document.documentElement.addEventListener("pointerleave", leave);
     window.addEventListener("blur", reset);
     resize();
     return () => {
       reset();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", move);
-      document.documentElement.removeEventListener("pointerleave", reset);
+      window.removeEventListener("pointerdown", press, true);
+      document.documentElement.removeEventListener("pointerleave", leave);
       window.removeEventListener("blur", reset);
     };
   }, [gentle]);
