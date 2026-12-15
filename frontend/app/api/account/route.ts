@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { freeAccount } from "@/lib/router";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -13,7 +14,13 @@ import {
 } from "@/lib/server-account";
 const token = () => randomBytes(32).toString("base64url");
 function route(path: string) {
-  return NextResponse.redirect(new URL(path, origin), 303);
+  return NextResponse.redirect(new URL(path, origin), {
+    status: 303,
+    headers: {
+      "Cache-Control": "private, no-store",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
 }
 async function authorize(id: string) {
   const jar = await cookies(),
@@ -33,7 +40,7 @@ async function authorize(id: string) {
     "code_challenge",
     createHash("sha256").update(verifier).digest("base64url"),
   );
-  return NextResponse.redirect(u, 303);
+  return route(u.toString());
 }
 export async function GET(req: NextRequest) {
   if (!configured || req.nextUrl.origin !== origin)
@@ -42,7 +49,12 @@ export async function GET(req: NextRequest) {
     code = p.get("code"),
     jar = await cookies();
   try {
-    if (!code) throw Error();
+    if (!code)
+      return route(
+        p.get("action") === "linked"
+          ? "/chat?account=link-failed"
+          : "/chat?account=error",
+      );
     if (p.get("action") === "signed") {
       const db = await server();
       const { data, error } = await db.auth.exchangeCodeForSession(code);
@@ -70,6 +82,7 @@ export async function GET(req: NextRequest) {
       if (!r.ok) throw Error();
       const { key } = await r.json();
       if (!key || typeof key !== "string") throw Error();
+      if (!(await freeAccount(key))) return route("/chat?account=tier");
       const { error } = await admin()
         .from("studio_connections")
         .upsert({ owner: a.id, sealed: seal(key, a.id) });
@@ -77,7 +90,11 @@ export async function GET(req: NextRequest) {
       return route("/chat");
     }
   } catch {
-    return route("/chat?account=error");
+    return route(
+      p.get("action") === "linked"
+        ? "/chat?account=link-failed"
+        : "/chat?account=error",
+    );
   }
   return route("/chat?account=error");
 }
@@ -108,7 +125,7 @@ export async function POST(req: NextRequest) {
         },
       });
       if (error || !data.url) throw Error();
-      return NextResponse.redirect(data.url, 303);
+      return route(data.url);
     }
     const a = await account();
     if (!a) throw Error();

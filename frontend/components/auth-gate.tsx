@@ -8,7 +8,14 @@ import {
   useCallback,
   useRef,
 } from "react";
-import { Cloud, HardDrive, Check, X } from "lucide-react";
+import {
+  Cloud,
+  HardDrive,
+  Check,
+  X,
+  ArrowUpRight,
+  UserRound,
+} from "lucide-react";
 import { api, endpoint, keyName } from "@/lib/api";
 import { localDocs, type Paper } from "@/lib/library";
 import { scope, request } from "@/lib/store";
@@ -59,14 +66,22 @@ export function AuthGate({
   const request = useRef(0);
   useEffect(() => {
     scope(profile.id);
-    if (location.search.includes("account=error")) {
-      setReason("Authorization incomplete. Sign in or reconnect to retry.");
+    const notice = new URLSearchParams(location.search).get("account");
+    if (notice) {
+      setReason(
+        notice === "link-failed"
+          ? "Your library is available. OpenRouter did not connect. Retry or continue with local tools."
+          : notice === "tier"
+            ? "This OpenRouter account could not be verified for free access. Local tools are available."
+            : "Authorization incomplete. Sign in or reconnect to retry.",
+      );
+      window.history.replaceState(null, "", location.pathname);
       setOpen(true);
     }
     if (profile.id || profile.expired) {
       setAI(false);
       setReady(true);
-      if (!profile.connected) setOpen(true);
+      if (profile.expired) setOpen(true);
       return;
     }
     setHost(endpoint());
@@ -158,13 +173,29 @@ export function AuthGate({
       >
         {profile.enabled && (
           <section className="account-tools">
-            <p>
-              {profile.id
-                ? profile.connected
-                  ? "AI Connected · OpenRouter · free models only"
-                  : "Connect your OpenRouter account to enable AI."
-                : "Sign in to sync documents across devices. Authorize OpenRouter separately to use personal AI."}
-            </p>
+            <div className="account-heading">
+              {profile.id ? (
+                <Cloud aria-hidden />
+              ) : (
+                <UserRound aria-hidden />
+              )}
+              <div>
+                <strong>
+                  {profile.expired
+                    ? "Sign in again"
+                    : profile.id
+                      ? "Cloud workspace"
+                      : "Sync your research"}
+                </strong>
+                <p>
+                  {profile.connected
+                    ? "Personal AI connected through OpenRouter. Only verified free models are eligible."
+                    : profile.id
+                      ? "Your files sync across devices. Connect OpenRouter for personal AI or keep using local tools."
+                      : "Google shares your email and basic profile to identify your workspace. OpenRouter asks separately for AI access."}
+                </p>
+              </div>
+            </div>
             {(!profile.id
               ? ["google"]
               : profile.connected
@@ -176,15 +207,28 @@ export function AuthGate({
                 method="post"
                 action={"/api/account?action=" + action}
               >
-                <button className="primary">
+                <button
+                  className={
+                    action === "disconnect" ? "chip" : "primary account-action"
+                  }
+                >
                   {action === "google"
                     ? "Continue with Google"
                     : action === "connect"
                       ? "Authorize OpenRouter"
                       : "Disconnect OpenRouter"}
+                  {action !== "disconnect" && (
+                    <ArrowUpRight size={16} aria-hidden />
+                  )}
                 </button>
               </form>
             ))}
+            <small className="account-privacy">
+              Your browser library stays separate.{" "}
+              <a href="/privacy" target="_blank" rel="noopener noreferrer">
+                Privacy policy ↗
+              </a>
+            </small>
             {profile.connected && <ModelPicker />}
             {profile.id && (
               <button
@@ -234,7 +278,9 @@ export function AuthGate({
             >
               <HardDrive />
               <span>
-                <b>Personal workspace</b>
+                <b>
+                  {profile.enabled ? "Continue as guest" : "Personal workspace"}
+                </b>
                 <small>
                   Keep documents, notes and history in this browser. Choose
                   on-device search or send excerpts for AI analysis.
@@ -242,58 +288,48 @@ export function AuthGate({
               </span>
               {!ai && <Check />}
             </button>
-            <form
-              className="mode-card flex-col"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void connect();
-              }}
-            >
-              <div className="flex gap-3">
-                <Cloud />
-                <span>
-                  <b>Shared index · FastAPI</b>
-                  <small>
-                    Ask across languages with Gemini and Cohere. Files, passages
-                    and questions go to the shared workspace and providers.
-                  </small>
-                </span>
-                {ai && <Check />}
-              </div>
-              {host ? (
-                <>
-                  <small className="break-all">{host}</small>
-                  <input
-                    aria-label="ANVYRITH access key"
-                    autoComplete="off"
-                    type="password"
-                    required={
-                      process.env.NEXT_PUBLIC_REQUIRE_API_KEY === "true" && !ai
-                    }
-                    value={key}
-                    onChange={(e) => setKey(e.target.value)}
-                    placeholder="ANVYRITH access key, if required"
-                  />
-                  <button className="primary" disabled={pending}>
-                    {pending
-                      ? "Connecting…"
-                      : ai
-                        ? "Reconnect"
-                        : "Connect to AI"}
-                  </button>
-                </>
-              ) : (
-                <small>
-                  This deployment uses the personal workspace. Open a document
-                  to use its AI tools.
-                </small>
-              )}
-              {reason && (
-                <p role="alert" className="warning">
-                  {reason}
-                </p>
-              )}
-            </form>
+            {host && (
+              <form
+                className="mode-card flex-col"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void connect();
+                }}
+              >
+                <div className="flex gap-3">
+                  <Cloud />
+                  <span>
+                    <b>Shared index · FastAPI</b>
+                    <small>
+                      Ask across languages with Gemini and Cohere. Files,
+                      passages and questions go to the shared workspace and
+                      providers.
+                    </small>
+                  </span>
+                  {ai && <Check />}
+                </div>
+                <small className="break-all">{host}</small>
+                <input
+                  aria-label="ANVYRITH access key"
+                  autoComplete="off"
+                  type="password"
+                  required={
+                    process.env.NEXT_PUBLIC_REQUIRE_API_KEY === "true" && !ai
+                  }
+                  value={key}
+                  onChange={(e) => setKey(e.target.value)}
+                  placeholder="ANVYRITH access key, if required"
+                />
+                <button className="primary" disabled={pending}>
+                  {pending ? "Connecting…" : ai ? "Reconnect" : "Connect to AI"}
+                </button>
+                {!profile.enabled && reason && (
+                  <p role="alert" className="warning">
+                    {reason}
+                  </p>
+                )}
+              </form>
+            )}
             {ai && (
               <button
                 className="chip mt-4"

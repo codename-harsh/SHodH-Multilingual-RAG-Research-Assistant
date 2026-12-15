@@ -45,5 +45,6 @@ export const config = {
     "/history/:path*",
     "/discover/:path*",
     "/upload/:path*",
+    "/privacy",
   ],
 };

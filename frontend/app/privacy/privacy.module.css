@@ -1,0 +1,39 @@
+.policy {
+  width: min(690px, 89vw);
+  margin: clamp(36px, 7vw, 100px) auto;
+  line-height: 1.75;
+  color: var(--muted);
+}
+.policy header p:first-child {
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  color: var(--lav);
+  text-transform: uppercase;
+}
+.policy h1,
+.policy h2 {
+  color: var(--fg);
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+}
+.policy h1 {
+  font-size: clamp(2.7rem, 6vw, 4.2rem);
+  margin: 15px 0 24px;
+}
+.policy h2 {
+  font-size: 1.38rem;
+  font-weight: 550;
+}
+.policy p {
+  margin: 14px 0;
+}
+.policy section {
+  margin: 32px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 30px;
+}
+.policy a {
+  color: var(--lav);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

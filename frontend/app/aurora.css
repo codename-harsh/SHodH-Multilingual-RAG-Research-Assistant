@@ -865,3 +865,71 @@ dialog.editor-av:not([open]) {
     animation: none;
   }
 }
+
+dialog[aria-label="Workspace & AI"] {
+  background: var(--layer);
+  color: var(--fg);
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 90px #04081a55;
+  max-height: 90dvh;
+}
+.account-heading {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.account-heading svg {
+  flex: none;
+  color: var(--lav);
+  margin-top: 2px;
+}
+.account-heading p,
+.account-privacy {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 5px 0 0;
+}
+.account-privacy {
+  font-size: 12px;
+  margin: 0;
+}
+.account-privacy a,
+footer a[href="/privacy"] {
+  color: var(--lav);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account-action {
+  width: 100%;
+  justify-content: center;
+}
+.account-tools details {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 14px;
+}
+.account-tools summary {
+  cursor: pointer;
+}
+.account-tools details[open] summary {
+  margin-bottom: 12px;
+}
+.account-tools select {
+  width: 100%;
+  color: var(--fg);
+  background: var(--layer);
+}
+.account-tools form button {
+  min-height: 40px;
+}
+.account-tools [role="status"] {
+  font-size: 14px;
+  color: var(--lav);
+}
+dialog .mode-card small {
+  display: block;
+  color: var(--muted);
+  line-height: 1.5;
+}

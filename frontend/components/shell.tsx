@@ -80,7 +80,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         )}
         <div className="flex items-center gap-2 justify-end">
           <button className="chip glass" onClick={settings} disabled={busy}>
-            {ai ? <Cloud size={16} /> : <HardDrive size={16} />}
+            {ai || profile.id ? <Cloud size={16} /> : <HardDrive size={16} />}
             {profile.connected
               ? "AI Connected"
               : profile.id
@@ -109,6 +109,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <span>
           RESEARCH <i /> STUDIO
         </span>
+        <Link href="/privacy">Privacy policy</Link>
         {ai && (
           <Link href="/eval">
             <ChartNoAxesCombined size={14} /> Evaluation
