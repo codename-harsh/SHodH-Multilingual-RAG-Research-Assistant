@@ -2,6 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { answerParts } from "../lib/answer-parts.ts";
 
+test("multiline exercises keep a blank line between question and answer", () => {
+  const parts = answerParts("> *Kyun?*\n>\n> **Answer:** Mixing [S2]");
+  assert.equal(
+    parts.map((p) => p.text).join(""),
+    "Kyun?\n\nAnswer: Mixing [S2]",
+  );
+});
+
 test("lesson headings and bold claims keep individual source markers", () => {
   const parts = answerParts("### **Thermocline** [S2]\n**Mixing [S2][S1]**");
   assert.deepEqual(

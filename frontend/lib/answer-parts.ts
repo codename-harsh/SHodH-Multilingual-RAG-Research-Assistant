@@ -16,7 +16,10 @@ export function answerParts(answer: string) {
     if (index) append("\n", "plain");
     const heading = /^#{1,6}[ \t]+/.test(raw);
     let line = raw.replace(/^#{1,6}[ \t]+/, "");
-    if (/^[ \t]*>[ \t]+(?:[*#]|[^\d\s>])/.test(line)) {
+    if (/^[ \t]*>+[ \t]*$/.test(line)) {
+      // A blank line inside a Markdown quote can contain just the quote marker.
+      line = "";
+    } else if (/^[ \t]*>[ \t]+[^\d\s>]/.test(line)) {
       line = line
         .replace(/^[ \t]*>[ \t]+/, "")
         .replace(/[ \t]+>(?:[ \t]*>)+[ \t]*/g, "\n");
