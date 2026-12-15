@@ -336,9 +336,7 @@
     inset 0 1px 0 #fff2,
     0 0 0 5px #c5bbff10;
   backdrop-filter: blur(26px);
-  transition:
-    translate 0.45s var(--spring),
-    border-color 0.3s;
+  transition: border-color 0.3s;
   min-width: 0;
 }
 .day .stage-layer > div {
@@ -348,25 +346,19 @@
     0 0 0 5px #ffffff25;
 }
 .stage-layer > div:hover {
-  translate: 0 -6px;
   border-color: var(--lav);
 }
 .sample-nav,
 .study-preview {
   margin-top: 47px;
-  animation: lift-av 5s ease-in-out infinite alternate;
+  animation: av-enter 0.85s 0.35s var(--spring) backwards;
 }
 .study-preview {
   margin-top: 31px;
-  animation-delay: -3s;
+  animation-delay: 0.48s;
 }
-@keyframes lift-av {
-  to {
-    transform: translateY(-11px);
-  }
-}
-.stage-layer > div:is(:hover, :focus-within) {
-  animation-play-state: paused;
+.stage-av:is(:hover, :focus-within, :target) .stage-layer {
+  transform: none;
 }
 .sample-nav {
   padding: 14px;
