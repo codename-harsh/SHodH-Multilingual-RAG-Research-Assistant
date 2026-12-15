@@ -1,5 +1,6 @@
 import { shortlistModels, type Model } from "./routing";
 import { freeAccount } from "./openrouter-link";
+import { outputBudget, type Job } from "./research";
 const backoff = new Map<string, number>();
 const root = "https://openrouter.ai/api/v1/";
 export async function catalogue() {
@@ -13,7 +14,7 @@ export async function catalogue() {
 export async function generate(
   id: string,
   key: string,
-  job: string,
+  job: Job,
   instruction: string,
   input: string,
   image: string,
@@ -44,10 +45,11 @@ export async function generate(
   const list = shortlistModels(
     models,
     !!image,
-    input.length,
+    input.length + instruction.length,
     job,
     input,
     choice,
+    outputBudget(job),
   );
   if (!list.length) throw Error("models");
   const signal = AbortSignal.timeout(38000);
@@ -64,7 +66,7 @@ export async function generate(
           max_price: { prompt: 0, completion: 0, request: 0, image: 0 },
         },
         temperature: 0.2,
-        max_tokens: 1800,
+        max_tokens: outputBudget(job),
       }),
     });
     if (res.status === 429) {
@@ -75,12 +77,13 @@ export async function generate(
       );
       throw Error("quota");
     }
-    if (res.status >= 500) continue;
+    if (res.status >= 500 || res.status === 404 || res.status === 408) continue;
     if (!res.ok) throw Error("provider");
     const data = (await res.json()).choices?.[0];
     if (
       data?.finish_reason === "stop" &&
-      typeof data.message?.content === "string"
+      typeof data.message?.content === "string" &&
+      data.message.content.trim()
     )
       return { text: data.message.content, model: m.id };
   }

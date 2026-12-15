@@ -24,6 +24,7 @@ export function shortlistModels(
   job: string,
   language: string,
   choice: string,
+  outputTokens = 1800,
 ) {
   const score = (m: Model) =>
     Math.log2(m.context_length) +
@@ -37,7 +38,7 @@ export function shortlistModels(
   return models
     .filter(
       (m) =>
-        eligible(m, vision, Math.max(8192, length + 3000)) &&
+        eligible(m, vision, Math.max(8192, length + outputTokens + 1200)) &&
         (!choice || choice === m.id),
     )
     .sort((a, b) => score(b) - score(a));

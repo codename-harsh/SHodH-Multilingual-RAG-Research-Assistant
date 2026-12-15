@@ -30,6 +30,8 @@ export type LocalPaper = Paper & {
   pages?: number;
 };
 export type Entry = {
+  study?: "lesson" | "topics";
+  chapter?: string;
   webQuery?: string;
   artifact?: string;
   draft?: string;

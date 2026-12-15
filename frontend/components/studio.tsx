@@ -1,7 +1,12 @@
 "use client";
 import { locationLabel } from "@/lib/research";
 import { Palette, Quiz, Tabs, Artifact } from "./tools";
-import { intent, selectChapter } from "@/lib/intent";
+import {
+  chapterHeading,
+  intent,
+  selectChapter,
+  studyFollowUp,
+} from "@/lib/intent";
 import {
   community,
   publicLink,
@@ -414,6 +419,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         }
       }
       if (kind !== "visual") job = kind;
+      if (job === "chat" && active?.study && studyFollowUp(q)) job = "lesson";
       if (
         job === "chat" &&
         active?.artifact &&
@@ -422,6 +428,12 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         )
       )
         job = active.artifact as Job;
+    }
+    const teaching = job === "lesson" || job === "topics";
+    if (!mode && teaching) {
+      ask(q);
+      pick(true);
+      return;
     }
     if (!mode && !["summary", "chat"].includes(job)) {
       setError(
@@ -456,13 +468,26 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         : [source, ...(await Promise.all(ids.map(readPaper)))];
       if (files.some((f) => !f))
         throw Error("A selected source is missing. Check your library.");
+      const chapter = teaching
+        ? (chapterHeading(q)?.[0] ??
+          (studyFollowUp(q) ? active?.chapter : undefined))
+        : undefined;
       const all = (files as LocalPaper[]).flatMap((f) =>
-        (visual ? [visual] : f.passages).map((p) => ({
+        (visual
+          ? [visual]
+          : chapter
+            ? selectChapter(chapter, f.passages)
+            : f.passages
+        ).map((p) => ({
           ...p,
           filename: f.filename,
           doc_id: f.id,
         })),
       );
+      if (!all.length)
+        throw Error(
+          "No matching chapter heading. Try the topic name or the whole document.",
+        );
       let web: Evidence[] = [];
       let searchProvider = "";
       if (webQuery) {
@@ -540,7 +565,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         let candidates = shortlist(
           all,
           webQuery || q,
-          !["chat", "verify", "viva"].includes(job),
+          !["chat", "verify", "viva", "lesson"].includes(job),
         );
         if (engine)
           candidates = (files as LocalPaper[]).flatMap((f) =>
@@ -571,7 +596,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         const pipeline = job === "team" ? stages : [job];
         let prior = include ? book.notes.slice(-1200) : "";
         if (
-          job === "chat" &&
+          (job === "chat" || teaching) &&
           active?.model?.match(/gemini|OpenRouter|Browser AI|Ollama/) &&
           active.conversation === conversation
         ) {
@@ -581,7 +606,9 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             "\n" +
             (webQuery
               ? ""
-              : active.answer.replace(/\[S\d+\]/g, "").slice(-1500));
+              : teaching
+                ? active.answer.replace(/\[S\d+\]/g, "").slice(0, 3600)
+                : active.answer.replace(/\[S\d+\]/g, "").slice(-1500));
         }
         if (
           job === "viva" &&
@@ -706,6 +733,8 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         }
       }
       const entry: Entry = {
+        study: job === "lesson" || job === "topics" ? job : undefined,
+        chapter,
         id: crypto.randomUUID(),
         doc_id: docRef.current,
         conversation,
@@ -1004,6 +1033,34 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                       material.
                     </p>
                     <div className="launch">
+                      {mode && (
+                        <>
+                          <button
+                            onClick={() =>
+                              run(
+                                "lesson",
+                                "Teach me this document step by step, with examples and practice questions.",
+                              )
+                            }
+                          >
+                            <BookOpen />
+                            <span>Teach me this document</span>
+                            <ChevronRight />
+                          </button>
+                          <button
+                            onClick={() =>
+                              run(
+                                "topics",
+                                "What are the important topics for revision? Explain each one and how to practise it.",
+                              )
+                            }
+                          >
+                            <Layers />
+                            <span>Find important topics</span>
+                            <ChevronRight />
+                          </button>
+                        </>
+                      )}
                       <button onClick={summary}>
                         <FileText />
                         <span>Create a summary</span>

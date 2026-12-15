@@ -3,7 +3,14 @@ import { lines } from "@/lib/stream";
 import { generate } from "@/lib/router";
 import { access } from "@/lib/routing";
 import { ipAddress } from "@vercel/functions";
-import { jobs, prompt, ground, rank, type Job } from "@/lib/research";
+import {
+  jobs,
+  prompt,
+  ground,
+  rank,
+  outputBudget,
+  type Job,
+} from "@/lib/research";
 
 export const maxDuration = 60;
 const counters = new Map<string, { until: number; count: number }>();
@@ -200,7 +207,7 @@ export async function POST(req: Request) {
       const response = await generate(
         user.id,
         secret,
-        job,
+        job as Job,
         prompt(job as Job, !!webCount),
         (parts[0] as { text: string }).text,
         image,
@@ -218,7 +225,10 @@ export async function POST(req: Request) {
             parts: [{ text: prompt(job as Job, !!webCount) }],
           },
           contents: [{ role: "user", parts }],
-          generationConfig: { temperature: 0.2, maxOutputTokens: 1800 },
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: outputBudget(job as Job),
+          },
         },
         36000,
       );

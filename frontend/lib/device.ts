@@ -1,4 +1,4 @@
-import { ground, prompt, type Job } from "./research";
+import { ground, prompt, outputBudget, type Job } from "./research";
 type Session = { prompt: (q: string) => Promise<string>; destroy: () => void };
 type LocalLanguageModel = {
   availability: () => Promise<string>;
@@ -88,7 +88,7 @@ export async function deviceAnswer(
           { role: "system", content: instruction },
           { role: "user", content: input },
         ],
-        options: { temperature: 0.2, num_predict: 1200 },
+        options: { temperature: 0.2, num_predict: outputBudget(job) },
       }),
     });
     if (!r.ok) throw Error("Check local Ollama and browser permissions.");

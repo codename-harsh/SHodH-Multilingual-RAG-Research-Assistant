@@ -16,7 +16,7 @@ export function intent(q: string) {
   )
     return "slides";
   if (
-    /\b(revision sheet|cheat sheet|study notes|exam questions|important questions|revision notes)\b/.test(
+    /\b(revision sheet|cheat sheet|study notes|exam questions|(?:imp|important) questions|revision notes)\b/.test(
       s,
     )
   )
@@ -24,18 +24,41 @@ export function intent(q: string) {
   if (/\bcompare\b|comparison table|तुलना/.test(s)) return "compare";
   if (/literature review/.test(s)) return "review";
   if (/research report/.test(s)) return "report";
+  if (
+    /\b(?:imp\.?|important|key|main|high[- ]yield|must[- ]study|most relevant|exam relevant)\s+(?:topics?|concepts?|chapters?|points?|units?)\b|\b(?:topics?|chapters?)\b.{0,25}\b(?:imp|important|zaroori|jaruri)\b|(?:महत्वपूर्ण|ज़रूरी|जरूरी|मुख्य)\s*(?:विषय|टॉपिक|अध्याय|बिंदु)|\bwhat (?:should|do) i (?:study|revise|focus on)\b/.test(
+      s,
+    )
+  )
+    return "topics";
+  if (
+    /\b(?:teach me|tutor me|walk me through|explain (?:this|the whole|everything|in detail|the pdf|chapter)|step[ -]by[ -]step|in depth|in detail|from scratch|detail (?:me|mein)|pa?d+h?a+(?:o|do|de|na)?|sa?mjha+(?:o|do|de|na)?|sikha(?:o|do|de)?)\b|पढ़ा|पढ़ा|समझा|विस्तार से|सिखाओ/.test(
+      s,
+    )
+  )
+    return "lesson";
   if (/\b(summary|summari[sz]e)\b|सारांश/.test(s)) return "summary";
   return "chat";
+}
+
+export function studyFollowUp(q: string) {
+  return (
+    /^(?:ok\s+)?(?:go on|continue|next|go deeper|more detail|expand|explain (?:the )?(?:first|second|third|topic|point|\d+)|(?:topic|point) \d+|aur (?:detail|bata|samjhao)|aage|agla|pehla|dusra)\b/i.test(
+      q.trim(),
+    ) || /^(?:आगे|अगला|और समझा)/.test(q.trim())
+  );
+}
+export function chapterHeading(q: string) {
+  return q
+    .toLowerCase()
+    .match(
+      /\bchapter\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/,
+    );
 }
 export function selectChapter<T extends { text_snippet: string }>(
   q: string,
   rows: T[],
 ) {
-  const n = q
-    .toLowerCase()
-    .match(
-      /\bchapter\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/,
-    )?.[1];
+  const n = chapterHeading(q)?.[1];
   if (!n) return rows;
   const names = "zero one two three four five six seven eight nine ten".split(
     " ",
