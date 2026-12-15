@@ -1,5 +1,5 @@
 import { account, origin } from "@/lib/server-account";
-import { searchWeb } from "@/lib/web-search";
+import { lookup } from "@/lib/web-search";
 import { ipAddress } from "@vercel/functions";
 
 export const maxDuration = 25;
@@ -42,14 +42,14 @@ export async function POST(req: Request) {
   if (limited("ip:" + (ipAddress(req) || "local"), 8) || limited("all", 24))
     return reply("Search limit reached. Try again in a minute.", 429);
   try {
-    const results = await searchWeb(query);
+    const { provider, results } = await lookup(query);
     if (!results.length)
       return reply(
         "No usable web sources found. Try the official name, year and topic.",
         404,
       );
     return Response.json(
-      { results },
+      { provider, results },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (e) {

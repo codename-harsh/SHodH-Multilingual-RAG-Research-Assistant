@@ -66,7 +66,7 @@ export default function Privacy() {
         </p>
         <p>
           Web search is optional. Only the search terms you review and approve
-          go to Exa through Vercel. Check the suggested wording for sensitive
+          go to Parallel and, if needed, Exa through Vercel. Check the suggested wording for sensitive
           names and details. With AI enabled, the model also receives web
           excerpts. Search terms and cited excerpts stay in your conversation
           history. Opening a source visits that external site.

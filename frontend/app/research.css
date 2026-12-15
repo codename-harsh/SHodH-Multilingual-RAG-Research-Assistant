@@ -1,3 +1,12 @@
+.manual-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .pointer-light {
   display: none;
 }

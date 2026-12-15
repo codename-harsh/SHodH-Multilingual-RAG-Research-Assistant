@@ -117,8 +117,41 @@ export function parseSearch(raw: string, query: string) {
   if (!Array.isArray(result?.content) || result.isError)
     throw Error("unavailable");
   const links = new Map<string, WebSource>();
+  function add(title: string, url: string, text: string, published?: string) {
+    const link = publicLink(url);
+    if (!link || link.href.length > 700 || links.has(link.href)) return;
+    const snippet = excerpt(text, query);
+    if (snippet.length < 30) return;
+    links.set(link.href, {
+      url: link.href,
+      title: title.trim().slice(0, 155),
+      snippet,
+      date: published?.match(/^\d{4}-\d{2}-\d{2}/)?.[0],
+    });
+  }
   for (const part of result.content) {
     if (part?.type !== "text" || typeof part.text !== "string") continue;
+    if (part.text.trimStart().startsWith("{")) {
+      const rows = JSON.parse(part.text)?.results;
+      if (!Array.isArray(rows)) continue;
+      for (const row of rows) {
+        if (
+          typeof row?.title !== "string" ||
+          typeof row.url !== "string" ||
+          !Array.isArray(row.excerpts)
+        )
+          continue;
+        add(
+          row.title,
+          row.url,
+          row.excerpts
+            .filter((v: unknown) => typeof v === "string")
+            .join(" … "),
+          typeof row.publish_date === "string" ? row.publish_date : undefined,
+        );
+      }
+      continue;
+    }
     for (const block of part.text
       .replace(/\r/g, "")
       .split(/\n---\n+(?=Title: )/)) {
@@ -127,47 +160,71 @@ export function parseSearch(raw: string, query: string) {
       );
       if (!header) continue;
       const [, title, url, published, text] = header;
-      const link = publicLink(url);
-      if (!link || link.href.length > 700 || links.has(link.href)) continue;
-      const snippet = excerpt(text, query);
-      if (snippet.length < 30) continue;
-      links.set(link.href, {
-        url: link.href,
-        title: title.trim().slice(0, 155),
-        snippet,
-        date: published?.match(/^\d{4}-\d{2}-\d{2}/)?.[0],
-      });
-      if (links.size === 6) return [...links.values()];
+      add(title, url, text, published);
     }
   }
-  return [...links.values()];
+  const rows = [...links.values()];
+  const reddit = rows.find((r) =>
+    /(^|\.)reddit\.com$/.test(new URL(r.url).hostname),
+  );
+  if (reddit && rows.indexOf(reddit) >= 6 && /reddit|रेडिट/i.test(query))
+    rows[5] = reddit;
+  return rows.slice(0, 6);
 }
 
-export async function searchWeb(query: string, send = fetch) {
-  const response = await send("https://mcp.exa.ai/mcp", {
-    method: "POST",
-    redirect: "error",
-    cache: "no-store",
-    signal: AbortSignal.timeout(14000),
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json, text/event-stream",
-    },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: {
-        name: "web_search_exa",
-        arguments: {
-          query,
-          numResults: 6,
-          objective:
-            "Find direct evidence for the exact named organization, program, year and question. Prefer first-party pages and recent FAQs. Include relevant Reddit discussions when requested. Look for explicit pay, stipend or fees if asked about cost or compensation.",
-        },
+export async function searchWeb(
+  query: string,
+  send = fetch,
+  provider: "Exa" | "Parallel" = "Exa",
+) {
+  const parallel = provider === "Parallel";
+  const keywords =
+    query
+      .replace(/["“”]/g, "")
+      .replace(/reddit|रेडिट/gi, "")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 9)
+      .join(" ") || query;
+  const response = await send(
+    parallel ? "https://mcp.parallel.ai/mcp" : "https://mcp.exa.ai/mcp",
+    {
+      method: "POST",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(9200),
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
       },
-    }),
-  });
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: parallel
+          ? {
+              name: "web_search",
+              arguments: {
+                objective:
+                  "Find first-party evidence for this question, matching the program and year. Include relevant community experiences if requested. " +
+                  query,
+                search_queries: /reddit|रेडिट/i.test(query)
+                  ? [keywords, keywords + " site:reddit.com"]
+                  : [keywords],
+              },
+            }
+          : {
+              name: "web_search_exa",
+              arguments: {
+                query,
+                numResults: 6,
+                objective:
+                  "Find direct evidence for the exact named organization, program, year and question. Prefer first-party pages and recent FAQs. Include relevant Reddit discussions when requested. Look for explicit pay, stipend or fees if asked about cost or compensation.",
+              },
+            },
+      }),
+    },
+  );
   if (response.status === 429) throw Error("quota");
   if (!response.ok || !response.body) throw Error("unavailable");
   const reader = response.body.getReader(),
@@ -184,4 +241,20 @@ export async function searchWeb(query: string, send = fetch) {
     raw += decoder.decode(value, { stream: true });
   }
   return parseSearch(raw + decoder.decode(), query);
+}
+
+export async function lookup(query: string, send = fetch) {
+  let empty = false,
+    limited = false;
+  for (const provider of ["Parallel", "Exa"] as const) {
+    try {
+      const results = await searchWeb(query, send, provider);
+      if (results.length) return { provider, results };
+      empty = true;
+    } catch (e) {
+      if (e instanceof Error && e.message === "quota") limited = true;
+    }
+  }
+  if (empty) return { provider: null, results: [] };
+  throw Error(limited ? "quota" : "unavailable");
 }

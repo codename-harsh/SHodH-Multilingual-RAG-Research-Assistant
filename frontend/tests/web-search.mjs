@@ -2,12 +2,66 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   webIntent,
+  lookup,
   suggestSearch,
   parseSearch,
   searchWeb,
   publicLink,
   community,
 } from "../lib/web-search.ts";
+
+test("Parallel requests both public and Reddit coverage and retains a late community result", async () => {
+  const result = await lookup(
+    "Alpine Lakes internship paid Reddit",
+    async (url, opts) => {
+      assert.equal(url, "https://mcp.parallel.ai/mcp");
+      const params = JSON.parse(opts.body).params;
+      assert.ok(
+        params.arguments.search_queries.some((q) =>
+          q.includes("site:reddit.com"),
+        ),
+      );
+      const results = Array.from({ length: 8 }, (_, i) => ({
+        title: "Source " + i,
+        url:
+          i === 7
+            ? "https://www.reddit.com/r/example"
+            : "https://example.org/" + i,
+        excerpts: ["Sample research question about a paid placement."],
+      }));
+      return Response.json({
+        result: {
+          content: [{ type: "text", text: JSON.stringify({ results }) }],
+        },
+      });
+    },
+  );
+  assert.equal(result.provider, "Parallel");
+  assert.equal(result.results.length, 6);
+  assert.match(result.results[5].url, /reddit/);
+});
+test("Free provider limit tries the independent index once and fails honestly when both are limited", async () => {
+  let calls = 0;
+  const response = await lookup("example", async (url) => {
+    calls++;
+    return url.includes("parallel.ai")
+      ? new Response(null, { status: 429 })
+      : new Response(
+          payload([
+            block(
+              "https://example.org",
+              "A source with sufficient text to show to a reader.",
+            ),
+          ]),
+        );
+  });
+  assert.equal(response.provider, "Exa");
+  assert.equal(calls, 2);
+  await assert.rejects(
+    () => lookup("example", async () => new Response(null, { status: 429 })),
+    /quota/,
+  );
+});
 import { ground, prompt } from "../lib/research.ts";
 const block = (url, text) =>
   "Title: Program FAQ\nURL: " +

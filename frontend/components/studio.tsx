@@ -305,6 +305,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   const [stream, preview] = useState("");
   const [webDraft, editWeb] = useState<{ question: string; query: string }>();
   const [webMode, toggleWeb] = useState(false);
+  const [manualQuery, manualSearch] = useState("");
   const [unanswered, remember] = useState("");
   function reviewSearch(q: string) {
     const prior = unanswered || active?.webQuery || active?.question;
@@ -428,6 +429,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       return;
     }
     setBusy(true);
+    manualSearch("");
     setError("");
     setStatus(webQuery ? "Searching the web…" : "Selecting passages…");
     setTab("chat");
@@ -446,6 +448,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         })),
       );
       let web: Evidence[] = [];
+      let searchProvider = "";
       if (webQuery) {
         const r = await fetch("/api/web", {
           method: "POST",
@@ -460,6 +463,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         const data = await r.json().catch(() => null);
         if (!r.ok || !data?.results?.length)
           throw Error(data?.detail || "No web sources available. Try again.");
+        searchProvider = data.provider;
         web = (data.results as WebSource[]).map((item, i) => ({
           doc_id: paper.id,
           filename: item.title,
@@ -475,7 +479,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         model = "";
       if (excerptMode && web.length) {
         citations = web;
-        model = "Web search · Exa";
+        model = "Web search · " + searchProvider;
         answer =
           "Open the sources below to check the original text. Switch to AI for a synthesis.";
       } else if (excerptMode) {
@@ -658,7 +662,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               data.model +
               " · " +
               (web.length
-                ? "Web + documents"
+                ? searchProvider + " + documents"
                 : data.method +
                   " · " +
                   sources.length +
@@ -682,7 +686,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
           answer =
             "I couldn’t verify an AI answer from the web results. Review these sources directly or refine your search.";
           citations = web;
-          model = "Web search · Exa · no synthesis";
+          model = "Web search · " + searchProvider + " · no synthesis";
         }
       }
       const entry: Entry = {
@@ -715,6 +719,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       await logEntry(entry).catch(() => toast.error("Could not save history."));
     } catch (e) {
       if (job === "chat" && !webQuery) remember(q);
+      if (webQuery) manualSearch(webQuery);
       setError(
         (e as Error).name === "TimeoutError"
           ? "Request timed out. Try a smaller selection or use On device."
@@ -1380,6 +1385,30 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             {error && (
               <p className="warning" role="alert">
                 {error}
+                {manualQuery && (
+                  <span className="manual-search">
+                    <a
+                      href={
+                        "https://www.google.com/search?q=" +
+                        encodeURIComponent(manualQuery)
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Search Google ↗
+                    </a>
+                    <a
+                      href={
+                        "https://www.reddit.com/search/?q=" +
+                        encodeURIComponent(manualQuery)
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Search Reddit ↗
+                    </a>
+                  </span>
+                )}
                 {tab === "chat" && unanswered && (
                   <button
                     type="button"
@@ -1583,8 +1612,9 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               onChange={(e) => editWeb({ ...webDraft, query: e.target.value })}
             />
             <p>
-              Only these terms go to Exa. Check the organization, program and
-              year. Remove private details before searching.
+              Only these terms go to Parallel and, if needed, Exa. Check the
+              organization, program and year. Remove private details before
+              searching.
             </p>
             <p>
               {mode
