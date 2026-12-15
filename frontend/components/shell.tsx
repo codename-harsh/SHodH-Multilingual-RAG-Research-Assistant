@@ -4,10 +4,6 @@ import { Menu, X, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookOpen,
-  Telescope,
-  History,
-  MessagesSquare,
   ChevronDown,
   HardDrive,
   Cloud,
@@ -17,7 +13,8 @@ import { Toaster } from "sonner";
 import { ThemeToggle } from "./theme-toggle";
 import { useWorkspace } from "./auth-gate";
 import { PointerLight } from "./pointer-light";
-import { MotionProvider, useMotion } from "./motion";
+import { LightCorridor } from "./light-corridor";
+import { MotionProvider, MotionButton, useMotion } from "./motion";
 
 export function Mark() {
   return (
@@ -51,10 +48,10 @@ function Content({ children }: { children: React.ReactNode }) {
   const menu = useRef<HTMLDialogElement>(null);
   const { profile, ai, settings, busy, error, refresh } = useWorkspace();
   const links = [
-    ["/chat", "Studio", MessagesSquare],
-    ["/docs", "Library", BookOpen],
-    ["/discover", "Discover", Telescope],
-    ["/history", "History", History],
+    ["/chat", "Studio"],
+    ["/docs", "Library"],
+    ["/discover", "Discover"],
+    ["/history", "History"],
   ] as const;
   return (
     <div
@@ -64,6 +61,13 @@ function Content({ children }: { children: React.ReactNode }) {
       <div className="landscape" aria-hidden />
       {playing && <PointerLight />}
       <div className="stars" aria-hidden />
+      {["/chat", "/upload", "/docs", "/history", "/discover"].includes(
+        path,
+      ) && (
+        <div className="workspace-light" aria-hidden>
+          <LightCorridor studio />
+        </div>
+      )}
       <header className="mast">
         <Link href="/" className="logo">
           <Mark />
@@ -78,8 +82,8 @@ function Content({ children }: { children: React.ReactNode }) {
             <Link href="/chat">Studio ↗</Link>
           </nav>
         ) : (
-          <nav className="glass">
-            {links.map(([url, label, Icon]) => (
+          <nav className="workspace-nav" aria-label="Workspace">
+            {links.map(([url, label], index) => (
               <Link
                 key={url}
                 href={url}
@@ -90,7 +94,7 @@ function Content({ children }: { children: React.ReactNode }) {
                     : undefined
                 }
               >
-                <Icon size={16} />
+                <span aria-hidden>0{index + 1} /</span>
                 {label}
               </Link>
             ))}
@@ -167,7 +171,10 @@ function Content({ children }: { children: React.ReactNode }) {
               </dialog>
             </>
           ) : (
-            <ThemeToggle />
+            <>
+              <MotionButton />
+              <ThemeToggle />
+            </>
           )}
         </div>
       </header>

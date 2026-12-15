@@ -28,8 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useWorkspace } from "./auth-gate";
-import { LightCorridor } from "./light-corridor";
-import { MotionButton } from "./motion";
+import { WorkspaceTitle } from "./workspace-title";
 import { Dialog } from "./ui/dialog";
 import { api } from "@/lib/api";
 import {
@@ -467,7 +466,7 @@ export function Desk() {
         hidden
         type="file"
         aria-label="Choose document"
-        accept=".pdf,application/pdf"
+        accept={ai ? ".pdf,application/pdf" : ".pdf,.docx,.pptx,.txt,.csv"}
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
@@ -500,29 +499,9 @@ export function Desk() {
           ))}
         </div>
       ) : (
-        <div className="intro">
-          <LightCorridor studio/>
-          <MotionButton/>
-          <div className="eyebrow">
-            <span /> MULTILINGUAL RESEARCH <span />
-          </div>
-          <h1>
-            {uploading && !doc ? (
-              <>
-                Add a <em>document.</em>
-              </>
-            ) : (
-              <>
-                Ask your <em>documents.</em>
-              </>
-            )}
-          </h1>
-          <p>
-            {ai
-              ? "Ask in your language and trace every answer back to the page."
-              : "Explore sources, create revision charts and write with evidence."}
-          </p>
-        </div>
+        <WorkspaceTitle section="Studio" upload={uploading && !doc}>
+          {uploading && !doc ? "Drop a file here or choose one from your device." : selected ? selected.filename : "Ask a question in your language and follow the answer back to the page."}
+        </WorkspaceTitle>
       )}
       <form
         className={"composer glass" + (active ? " sticky-box" : "")}
@@ -626,9 +605,10 @@ export function Desk() {
             <ArrowUpRight />
           </button>
           {!ai ? (
-            <button onClick={() => setUrlOpen(!urlOpen)}>
-              <ArrowUpRight />
+            <button aria-expanded={urlOpen} onClick={() => setUrlOpen(!urlOpen)}>
+              <Globe2 />
               Import URL
+              <ArrowUpRight />
             </button>
           ) : (
             <button onClick={settings}>
@@ -638,7 +618,7 @@ export function Desk() {
           )}
         </div>
       )}
-      {!ai && !busy && (
+      {!ai && !busy && !active && (
         <>
           <small className="format-line">
             PDF · DOCX · PPTX · TXT · CSV &nbsp; / &nbsp; Up to 25 MB

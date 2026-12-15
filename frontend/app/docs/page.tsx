@@ -6,10 +6,12 @@ import { toast } from "sonner";
 import { useWorkspace } from "@/components/auth-gate";
 import { Dialog } from "@/components/ui/dialog";
 import { removePaper, type Paper } from "@/lib/library";
+import { FindInWorkspace, WorkspaceTitle } from "@/components/workspace-title";
 import { api } from "@/lib/api";
 
 export default function Docs() {
-  const { docs, ai, refresh, loading, busy } = useWorkspace();
+  const { docs, ai, refresh, loading, busy, profile } = useWorkspace();
+  const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState("");
   const [target, setTarget] = useState<Paper | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -47,32 +49,40 @@ export default function Docs() {
       .includes(filter.toLowerCase()),
   );
   return (
-    <section className="panel glass">
-      <header>
-        <h1>Library</h1>
-        <Link className="primary" href="/upload">
-          <Plus size={17} />
-          Add file
-        </Link>
-      </header>
-      <p className="muted">
-        {ai ? "Shared AI workspace" : "Stored in this browser"} · {docs.length}{" "}
-        documents
-      </p>
-      <div className="my-5 flex gap-3">
-        <input
+    <section className="workspace-index library-index">
+      <WorkspaceTitle section="Library">
+        {ai
+          ? "Shared AI workspace"
+          : profile.id
+            ? "Cloud workspace"
+            : "Stored in this browser"}{" "}
+        · {docs.length} {docs.length === 1 ? "document" : "documents"}
+      </WorkspaceTitle>
+      <div className="index-controls">
+        <FindInWorkspace
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          change={setFilter}
           placeholder="Find a document or project"
-          aria-label="Find a document"
         />
         <button
-          className="icon"
+          className="icon refresh-index"
           aria-label="Refresh"
-          onClick={() => void refresh()}
+          title="Refresh"
+          disabled={refreshing || loading}
+          onClick={async () => {
+            setRefreshing(true);
+            try {
+              await refresh();
+            } finally {
+              setRefreshing(false);
+            }
+          }}
         >
-          <RefreshCw size={16} />
+          <RefreshCw className={refreshing ? "animate-spin" : ""} size={17} />
         </button>
+        <Link className="primary" href="/upload">
+          <Plus size={17} /> Add file
+        </Link>
       </div>
       {filtered.map((d) => {
         const ready = d.status === "complete" && d.n_chunks > 0;
@@ -83,7 +93,9 @@ export default function Docs() {
             : d.status;
         const info = (
           <>
-            <FileText size={19} />
+            <span className="index-symbol">
+              <FileText size={19} />
+            </span>
             <span className="min-w-0">
               <b className="block truncate">{d.filename}</b>
               <small>
@@ -105,7 +117,7 @@ export default function Docs() {
               <div className="doc">{info}</div>
             )}
             <button
-              className="icon"
+              className="icon remove-file"
               disabled={busy || d.status === "processing"}
               aria-label={"Remove " + d.filename}
               onClick={() => setTarget(d)}
@@ -116,12 +128,25 @@ export default function Docs() {
         );
       })}
       {!filtered.length && (
-        <div className="empty">
-          {loading
-            ? "Opening library…"
-            : filter
-              ? "No matching documents."
-              : "Your documents will appear here."}
+        <div className="index-empty" role="status">
+          <FileText size={23} />
+          <div>
+            {loading ? (
+              "Opening library…"
+            ) : filter ? (
+              "No documents match this search."
+            ) : (
+              <>
+                <strong>Your library is empty.</strong>
+                <span>Add a file or try the sample PDF in Studio.</span>
+              </>
+            )}
+          </div>
+          {!loading && !filter && (
+            <Link href="/chat">
+              Open Studio <ArrowUpRight size={16} />
+            </Link>
+          )}
         </div>
       )}
       <Dialog

@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { WorkspaceTitle } from "@/components/workspace-title";
 import { ArrowUpRight, Bookmark, Copy, Search } from "lucide-react";
 import { newResults, openAlexRows } from "@/lib/catalogue";
 import { toast } from "sonner";
@@ -96,7 +97,7 @@ export default function Discover() {
     [via, source] = useState("crossref"),
     [rows, results] = useState<Work[]>([]),
     [saved, save] = useState<Work[]>([]),
-    [msg, message] = useState("Search any topic or paste a paper title."),
+    [msg, message] = useState(""),
     [busy, setBusy] = useState(false),
     [view, show] = useState(false);
   useEffect(() => {
@@ -104,18 +105,18 @@ export default function Discover() {
       .then((x) => save(x || []))
       .catch(() => message("Reading list unavailable."));
   }, []);
-  async function search() {
-    if (!q.trim()) return;
+  async function search(topic = q) {
+    if (!topic.trim() || busy) return;
     show(false);
     setBusy(true);
     message("Searching…");
     results([]);
     setLast(undefined);
     try {
-      const hits = await catalogue(q, via);
+      const hits = await catalogue(topic, via);
       results(hits);
-      setLast({ q, via, seen: hits.map((w) => w.url) });
-      message("No records. Try a different query.");
+      setLast({ q: topic, via, seen: hits.map((w) => w.url) });
+      message(hits.length ? "" : "No records. Try a different query.");
     } catch (e) {
       message(
         e instanceof TypeError
@@ -127,29 +128,28 @@ export default function Discover() {
     }
   }
   return (
-    <section className="panel glass discover">
-      <header>
-        <h1>Discover</h1>
-        <button className="chip" onClick={() => show(!view)}>
-          {view ? "Results" : "Reading list · " + saved.length}
-        </button>
-      </header>
+    <section className="workspace-index discover">
+      <WorkspaceTitle section="Discover">
+        Find papers across Crossref, OpenAlex and arXiv.
+      </WorkspaceTitle>
       <form
-        className="flex gap-2 flex-wrap"
+        className="index-controls"
         onSubmit={(e) => {
           e.preventDefault();
           void search();
         }}
       >
-        <input
-          className="flex-1 min-w-40"
-          aria-label="Topic or paper"
-          placeholder="Topic or paper title"
-          required
-          maxLength={140}
-          value={q}
-          onChange={(e) => query(e.target.value)}
-        />
+        <div className="index-filter">
+          <Search size={18} aria-hidden />
+          <input
+            aria-label="Topic or paper"
+            placeholder="Topic or paper title"
+            required
+            maxLength={140}
+            value={q}
+            onChange={(e) => query(e.target.value)}
+          />
+        </div>
         <select
           aria-label="Catalogue"
           value={via}
@@ -159,15 +159,42 @@ export default function Discover() {
           <option value="crossref">Crossref</option>
           <option value="arxiv">arXiv</option>
         </select>
-        <button disabled={busy} className="primary">
-          <Search />
-          Search
+        <button disabled={busy || !q.trim()} className="primary">
+          {busy ? "Searching…" : "Search"} <ArrowUpRight />
         </button>
       </form>
-      <small className="my-5">
-        Search terms go to the selected catalogue. OpenAlex may be contacted
-        directly. Up to four authors shown. Verify citations and publication
-        status at the source.
+      <div className="reading-switch">
+        <button aria-pressed={!view} onClick={() => show(false)}>
+          Results
+        </button>
+        <button aria-pressed={view} onClick={() => show(true)}>
+          <Bookmark size={15} />
+          Reading list <span>{saved.length}</span>
+        </button>
+      </div>
+      {!view && !msg && !last && (
+        <div className="topic-samples">
+          <small>Try a topic</small>
+          {["Glacial lakes", "Multilingual retrieval", "Quantum computing"].map(
+            (topic) => (
+              <button
+                key={topic}
+                onClick={() => {
+                  query(topic);
+                  void search(topic);
+                }}
+              >
+                {topic}
+                <ArrowUpRight />
+              </button>
+            ),
+          )}
+        </div>
+      )}
+      <small className="search-notice">
+        {view
+          ? "Saved papers are available in this workspace."
+          : "Queries go to the selected catalogue. OpenAlex may receive searches directly. Results show up to four authors. Verify citations at the source."}
       </small>
       {!view &&
         last &&
@@ -257,17 +284,19 @@ export default function Discover() {
           })}
         </details>
       )}
-      {!(view ? saved : rows).length && (
-        <p role="status" className="empty">
-          {view ? "Save papers to build a reading list on this device." : msg}
+      {!(view ? saved : rows).length && (view || msg) && (
+        <p role="status" className="index-empty">
+          {view
+            ? "Bookmark a search result to add it to your reading list."
+            : msg}
         </p>
       )}
       {[...(view ? saved : rows)]
         .sort((a, b) => b.year - a.year)
-        .map((x, i) => {
+        .map((x) => {
           const has = saved.some((w) => w.url === x.url);
           return (
-            <div key={i} className="row">
+            <div key={x.url} className="row">
               <b>{x.year || "—"}</b>
               <div className="flex-1 min-w-0">
                 <a target="_blank" rel="noreferrer" href={x.url}>
@@ -290,6 +319,7 @@ export default function Discover() {
               <button
                 className="icon"
                 aria-label="Copy citation"
+                title="Copy citation"
                 onClick={() =>
                   navigator.clipboard
                     .writeText(
@@ -306,6 +336,7 @@ export default function Discover() {
               <button
                 className="icon"
                 aria-label="Save paper"
+                title={has ? "Remove from reading list" : "Save paper"}
                 aria-pressed={has}
                 onClick={() => {
                   const next = has
