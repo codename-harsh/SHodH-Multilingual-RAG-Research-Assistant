@@ -100,6 +100,7 @@ export async function deviceAnswer(
   const { text, refs } = ground(
     answer,
     sources.map((_, i) => i + 1),
+    job === "lesson" || job === "topics",
   );
   if (!text || (!refs.length && job !== "viva"))
     throw Error(

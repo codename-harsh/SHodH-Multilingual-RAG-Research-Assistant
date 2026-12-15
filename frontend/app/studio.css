@@ -205,6 +205,21 @@ option {
   background: #ffe187;
   color: #242b38;
 }
+.answer .lesson-code, .answer .inline-code {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: .9em;
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+.answer .lesson-code {
+  display: block;
+  padding: 12px 14px;
+  white-space: pre;
+  overflow-x: auto;
+  line-height: 1.6;
+  text-align: left;
+}
 .study-scope {
   display: flex;
   align-items: center;

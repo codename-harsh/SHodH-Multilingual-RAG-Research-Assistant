@@ -106,6 +106,16 @@ export function Answer({
       )}
       <p dir="auto" className="whitespace-pre-wrap leading-7">
         {answerParts(entry.answer).map(({ text: part, style }, i) => {
+          if (style === "block" || style === "code")
+            return (
+              <code
+                key={i}
+                dir="ltr"
+                className={style === "block" ? "lesson-code" : "inline-code"}
+              >
+                {part}
+              </code>
+            );
           const marker = part.match(/^\[S(\d+)\]$/i);
           if (marker) {
             const c = citations[Number(marker[1]) - 1];

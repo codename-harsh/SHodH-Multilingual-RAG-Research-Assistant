@@ -63,6 +63,7 @@ import {
   shortlist,
   chapterEvidence,
   readingGuide,
+  mapProse,
   excerpt,
   spread,
   type Job,
@@ -788,13 +789,13 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                   " passages");
           }
           const used: number[] = [];
-          answer = steps
-            .reverse()
-            .join("\n\n")
-            .replace(/\[S(\d+)\]/g, (_, i) => {
+          answer = mapProse(steps.reverse().join("\n\n"), (part) =>
+            part.replace(/\[S(\d+)\]/g, (_, i) => {
+              if (!candidates[+i - 1]) return "";
               if (!used.includes(+i)) used.push(+i);
               return "[S" + (used.indexOf(+i) + 1) + "]";
-            });
+            }),
+          );
           citations = used.map((i) => candidates[i - 1]);
           if (web.length && !citations.some((c) => c?.web))
             throw Error("No cited web evidence");

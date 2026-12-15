@@ -193,10 +193,16 @@ export async function POST(req: Request) {
           question,
           prior,
           evidence: ids.map((i) => ({
-            ref: "S" + (i + 1),
+            ref: "[S" + (i + 1) + "]",
             document: i < webCount ? "web" : items[i].doc + 1,
             passage: items[i].text,
           })),
+          ...(job === "lesson" || job === "topics"
+            ? {
+                output_format:
+                  "Cite each topic and worked example using the matching evidence ref verbatim, outside code. A section without a source tag is incomplete.",
+              }
+            : {}),
         }),
       },
     ];
@@ -251,11 +257,12 @@ export async function POST(req: Request) {
                   for (const part of c?.content?.parts || [])
                     if (!part.thought && part.text) output += part.text;
                   if (output.length > 18000) throw Error();
-                  send({ preview: output.replace(/\[S?\d*\]?/gi, "") });
+                  send({ preview: output.replace(/\[S\d*\]?/gi, "") });
                 }
                 const { text, refs } = ground(
                   output,
                   ids.map((i) => i + 1),
+                  job === "lesson" || job === "topics",
                 );
                 if (!done || !text || (!refs.length && job !== "viva"))
                   send({
@@ -292,6 +299,7 @@ export async function POST(req: Request) {
     const { text, refs } = ground(
       output,
       ids.map((i) => i + 1),
+      job === "lesson" || job === "topics",
     );
     if (!text)
       return fail(

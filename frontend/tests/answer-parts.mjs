@@ -1,6 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { answerParts } from "../lib/answer-parts.ts";
+import { ground, mapProse } from "../lib/research.ts";
+
+test("Python indices and literals cannot create false teaching citations", () => {
+  const sample =
+    "fruit[0] and fruit[1] or `fruit[2]`\n```python\nnums = [1, 2]\nprint(nums[1]) # [S2]\n```\nA number [1]";
+  assert.deepEqual(ground(sample, [1, 2], true), { text: sample, refs: [] });
+  assert.deepEqual(ground("fruit[0] and fruit[1] [S2]", [1, 2]), {
+    text: "fruit[0] and fruit[1] [S2]",
+    refs: [2],
+  });
+  const literal = mapProse(sample + " [S2]", (s) =>
+    s.replaceAll("[S2]", "[S1]"),
+  );
+  assert.equal(literal, sample + " [S1]");
+  const parts = answerParts(literal);
+  assert.equal(
+    parts.find((p) => p.style === "block").text,
+    "nums = [1, 2]\nprint(nums[1]) # [S2]",
+  );
+  assert.equal(parts.find((p) => p.style === "code").text, "fruit[2]");
+});
 
 test("multiline exercises keep a blank line between question and answer", () => {
   const parts = answerParts("> *Kyun?*\n>\n> **Answer:** Mixing [S2]");
