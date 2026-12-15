@@ -154,8 +154,7 @@ html {
     transform: translateY(4%) scaleY(1.1);
   }
 }
-.halo,
-.trail {
+.halo {
   position: fixed;
   pointer-events: none;
   z-index: -1;
@@ -165,14 +164,6 @@ html {
   height: 620px;
   background: radial-gradient(#908bff24, transparent 67%);
   transform: translate(-50%, -50%);
-}
-.trail {
-  width: 80px;
-  height: 80px;
-  background: radial-gradient(#22d3ee2b, transparent 70%);
-  transition:
-    left 0.25s ease-out,
-    top 0.25s ease-out;
 }
 .hero-copy {
   animation: rise 0.75s both;

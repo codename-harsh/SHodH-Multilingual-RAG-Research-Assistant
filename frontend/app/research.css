@@ -1,0 +1,243 @@
+.pointer-light {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .pointer-light {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.32s ease;
+  }
+  .pointer-light i {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--sky);
+    box-shadow: 0 0 10px #22d3ee99;
+    opacity: 0.75;
+    will-change: transform;
+  }
+  .pointer-light i:first-child {
+    height: 320px;
+    width: 320px;
+    background: radial-gradient(
+      circle,
+      #23dbff14,
+      #8b5cf618 37%,
+      transparent 70%
+    );
+    box-shadow: none;
+  }
+  .pointer-light i:nth-child(3) {
+    opacity: 0.56;
+  }
+  .pointer-light i:nth-child(4) {
+    opacity: 0.47;
+    width: 4px;
+    height: 4px;
+    background: var(--lav);
+  }
+  .pointer-light i:nth-child(5) {
+    opacity: 0.34;
+    width: 3px;
+    height: 3px;
+    background: var(--lav);
+  }
+  .pointer-light i:nth-child(6) {
+    opacity: 0.22;
+    width: 2px;
+    height: 2px;
+    background: var(--lav);
+  }
+  .scene
+    :is(
+      .chip,
+      .primary,
+      .launch button,
+      .send,
+      .mast nav a,
+      .studio aside button,
+      .web-mode
+    ) {
+    transition:
+      background-color 0.2s,
+      color 0.2s,
+      box-shadow 0.23s,
+      transform 0.23s cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 0.2s;
+  }
+  .scene
+    :is(
+      .chip,
+      .primary,
+      .launch button,
+      .send,
+      .mast nav a,
+      .web-mode
+    ):enabled:hover,
+  .scene .mast nav a:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px #ffffff35,
+      0 4px 20px #8272ff24;
+    border-color: color-mix(in srgb, var(--lav) 46%, transparent);
+  }
+  .scene .studio aside button:enabled:hover {
+    transform: translateX(2px);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+}
+.scene .mast .glass,
+.workspace .studio.glass {
+  background:
+    linear-gradient(126deg, #a29eff10, transparent 36%, #4cdfff05),
+    color-mix(in srgb, var(--layer) 87%, transparent);
+  box-shadow:
+    inset 0 1px #ffffff14,
+    0 14px 55px #03061d22;
+}
+.workspace .studio .topbar {
+  background: linear-gradient(100deg, #a580ff0e, transparent, #68d8ff0d);
+}
+.workspace .studio aside button[aria-pressed="true"] {
+  background: linear-gradient(100deg, #9e72ff29, #a49fff0c);
+  box-shadow:
+    inset 2px 0 var(--lav),
+    inset 0 0 0 1px #af91ff26;
+}
+.workspace .studio .askbox {
+  background:
+    linear-gradient(128deg, #887bff14, #82e5ff06),
+    color-mix(in srgb, var(--layer) 82%, transparent);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px #ffffff12,
+    0 8px 25px #05041f14;
+  transition:
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+.workspace .studio .askbox:focus-within {
+  border-color: color-mix(in srgb, var(--lav) 60%, transparent);
+  box-shadow:
+    0 0 0 3px #8665ff13,
+    0 10px 35px #6e63ff14;
+}
+.workspace .studio .askbox textarea::placeholder {
+  color: var(--muted);
+}
+.workspace .studio .askbox .bar {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.workspace .studio .askbox button.web-mode {
+  font-size: 12px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  padding: 6px 9px;
+  gap: 5px;
+}
+.workspace .studio .askbox button.web-mode[aria-pressed="true"] {
+  background: #22d3ee12;
+  color: var(--sky);
+  border-color: #22d3ee55;
+}
+.workspace .studio .askbox .send {
+  background: linear-gradient(132deg, #d9ceff, #ad98ff);
+  color: #191335;
+}
+.workspace .studio .askbox .send:disabled {
+  opacity: 0.55;
+}
+dialog[aria-label="Search the web"] {
+  background: var(--layer);
+  color: var(--fg);
+  border-radius: 18px;
+  max-height: 90dvh;
+  border: 1px solid var(--line);
+  box-shadow: 0 22px 70px #03041c55;
+}
+.web-review {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+}
+.web-review p,
+.answer .web-reference p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.62;
+}
+.web-review textarea {
+  margin: 0;
+  padding: 12px;
+  line-height: 1.5;
+  resize: vertical;
+  border: 1px solid var(--line);
+  background: #9280ff0a;
+  border-radius: 10px;
+  color: var(--fg);
+}
+.web-review textarea:focus {
+  border-color: var(--lav);
+}
+.web-review .primary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-trace {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+.answer .web-cite,
+.web-reference a {
+  color: var(--sky);
+  overflow-wrap: anywhere;
+}
+.answer .web-cite {
+  background: #22d3ee14;
+  text-decoration: none;
+}
+.answer .web-reference div {
+  padding: 0 16px 14px;
+  overflow-wrap: anywhere;
+}
+.answer .web-reference a {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.answer .web-reference small {
+  margin: 0;
+  color: var(--lav);
+  font-size: 11px;
+}
+.answer .web-reference p {
+  margin: 6px 0 0;
+}
+@media (max-width: 540px) {
+  .workspace .studio .askbox .bar {
+    gap: 4px;
+  }
+  .workspace .studio .askbox select {
+    max-width: 68px;
+  }
+  .workspace .studio .askbox button.web-mode {
+    padding: 6px;
+    gap: 3px;
+  }
+}

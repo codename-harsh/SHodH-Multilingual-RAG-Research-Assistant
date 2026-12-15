@@ -14,6 +14,7 @@ import {
 import { Toaster } from "sonner";
 import { ThemeToggle } from "./theme-toggle";
 import { useWorkspace } from "./auth-gate";
+import { PointerLight } from "./pointer-light";
 
 export function Mark() {
   return (
@@ -46,6 +47,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className={path === "/" ? "scene showcase" : "scene workspace"}>
       <div className="landscape" aria-hidden />
+      <PointerLight />
       <div className="stars" aria-hidden />
       <header className="mast">
         <Link href="/" className="logo">

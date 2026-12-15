@@ -122,7 +122,6 @@ export default function Home() {
   return (
     <div className="landing" ref={ref}>
       <div aria-hidden className="halo" />
-      <div aria-hidden className="trail" />
       <section className="hero-av">
         <svg
           className="waves"
