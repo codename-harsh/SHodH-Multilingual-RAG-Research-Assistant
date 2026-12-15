@@ -112,6 +112,62 @@ export async function paint(
   canvas.height = viewport.height;
   await p.render({ canvas, viewport }).promise;
 }
+type TextRun = { str: string; hasEOL: boolean } | { type: string };
+// PDF.js already emits whitespace runs. Inserting spaces between font runs
+// changes quoted literals and operators, even when adjacent glyphs touch.
+export function pageText(items: TextRun[]) {
+  return items
+    .map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : "") : ""))
+    .join("")
+    .trim();
+}
+
+// For previously indexed books, correct whitespace only if the original
+// glyphs still match. Preserve stored chunk boundaries, IDs and annotations.
+export function alignPage(rows: Passage[], text: string) {
+  const compact = (s: string) => s.replace(/\s/g, "");
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (
+    !rows.length ||
+    compact(rows.map((r) => r.text_snippet).join("")) !== compact(clean)
+  )
+    return rows;
+  let offset = 0;
+  return rows.map((row) => {
+    const start = offset;
+    let count = compact(row.text_snippet).length;
+    while (offset < clean.length && count > 0)
+      if (clean[offset++] !== " ") count--;
+    return { ...row, text_snippet: clean.slice(start, offset).trim() };
+  });
+}
+
+export async function restoreCodeSpacing(file: Blob, rows: Passage[]) {
+  const affected = new Set(
+    rows
+      .filter((p) => />>>|['"] [^'"]{1,45} ['"]/.test(p.text_snippet))
+      .map((p) => p.page),
+  );
+  if (!affected.size || affected.size > 600) return rows;
+  const pdf = await loadPDF(await file.arrayBuffer());
+  const corrected = new Map<string, Passage>();
+  try {
+    for (const num of affected) {
+      const page = await pdf.getPage(num);
+      const text = pageText((await page.getTextContent()).items);
+      const parts = alignPage(
+        rows.filter((r) => r.page === num),
+        text,
+      );
+      for (const p of parts) corrected.set(p.chunk_id, p);
+      page.cleanup();
+    }
+    return rows.map((r) => corrected.get(r.chunk_id) ?? r);
+  } finally {
+    await pdf.destroy();
+  }
+}
+
 export async function parsePDF(
   bytes: ArrayBuffer,
   progress: (s: string) => void,
@@ -128,10 +184,7 @@ export async function parsePDF(
       progress("Reading page " + i + " of " + pdf.numPages);
       const page = await pdf.getPage(i);
       const data = await page.getTextContent();
-      let text = data.items
-        .map((x) => ("str" in x ? x.str : ""))
-        .join(" ")
-        .trim();
+      let text = pageText(data.items);
       if (text.length < 8) {
         if (++scans > 25)
           throw Error("Split scans into groups of up to 25 pages for OCR.");

@@ -24,6 +24,7 @@ export type Paper = {
   uploaded_at: string;
 };
 export type LocalPaper = Paper & {
+  textVersion?: number;
   passages: Passage[];
   file: Blob;
   scans?: number;
@@ -45,7 +46,12 @@ export type Entry = {
   model?: string;
 };
 const size = 2800000;
-type Metadata = Paper & { parts: number; scans?: number; pages?: number };
+type Metadata = Paper & {
+  parts: number;
+  scans?: number;
+  pages?: number;
+  textVersion?: number;
+};
 const guest = () => identity() === "guest";
 async function saveCloud(p: LocalPaper) {
   const { file, passages, ...meta } = p;
@@ -61,7 +67,7 @@ async function saveCloud(p: LocalPaper) {
     );
   await set("doc:" + p.id, { ...meta, parts });
 }
-export async function readPaper(id: string): Promise<LocalPaper | undefined> {
+async function storedPaper(id: string): Promise<LocalPaper | undefined> {
   if (guest()) return localGet(id, await papers());
   const meta = await get<Metadata>("doc:" + id);
   if (!meta) return;
@@ -77,6 +83,23 @@ export async function readPaper(id: string): Promise<LocalPaper | undefined> {
     passages: JSON.parse(await archive.slice(4, 4 + n).text()),
     file: archive.slice(4 + n),
   };
+}
+export async function readPaper(id: string): Promise<LocalPaper | undefined> {
+  const paper = await storedPaper(id);
+  if (
+    !paper ||
+    paper.textVersion ||
+    !paper.filename.toLowerCase().endsWith(".pdf")
+  )
+    return paper;
+  try {
+    const { restoreCodeSpacing } = await import("./imports");
+    const rows = await restoreCodeSpacing(paper.file, paper.passages);
+    return { ...paper, passages: rows };
+  } catch {
+    // Keep older indexed text readable if the original PDF cannot be opened.
+    return paper;
+  }
 }
 export async function migrateGuest() {
   if (guest()) throw Error("Sign in first");
@@ -154,7 +177,7 @@ export async function indexPDF(
     new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
     (n) => n.toString(16).padStart(2, "0"),
   ).join("");
-  if (await readPaper(id)) return id;
+  if (await storedPaper(id)) return id;
   const { parsePDF, fromText, office } = await import("./imports");
   const ext = file.name.split(".").pop()?.toLowerCase();
   let data: { passages: Passage[]; scans?: number; pages?: number };
@@ -169,6 +192,7 @@ export async function indexPDF(
     throw Error("No readable text found. Try a clearer scan.");
   const record = {
     ...data,
+    textVersion: 2,
     id,
     filename: file.name,
     file,

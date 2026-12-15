@@ -9,6 +9,33 @@ import {
 import { studyPassages, flashcard, readingGuide } from "../lib/research.ts";
 import { quizRows } from "../lib/intent.ts";
 import { chapterEvidence } from "../lib/research.ts";
+import { pageText, alignPage } from "../lib/imports.ts";
+
+test("PDF font runs keep literal spaces and repair legacy code without changing source ids", () => {
+  const raw = [
+    "fruit = ",
+    "'",
+    "banana",
+    "'",
+    "\n",
+    "fruit[1]",
+    "\n",
+    "space = ' '",
+  ];
+  const text = pageText(
+    raw.map((str) => ({ str: str.trim() ? str : "", hasEOL: str === "\n" })),
+  );
+  assert.equal(text, "fruit = 'banana'\nfruit[1]\nspace = ' '");
+  const old = [
+    { chunk_id: "p93-c0", text_snippet: "fruit = ' banana '" },
+    { chunk_id: "p93-c1", text_snippet: "fruit[1] space = ' '" },
+  ];
+  const repaired = alignPage(old, text);
+  assert.equal(repaired[0].text_snippet, "fruit = 'banana'");
+  assert.deepEqual(repaired[1], old[1]);
+  assert.equal(repaired[0].chunk_id, old[0].chunk_id);
+  assert.equal(alignPage(old, text + " annotation"), old);
+});
 
 test("chapter evidence preserves order, page coverage and specific topics within a fixed budget", () => {
   const rows = Array.from({ length: 36 }, (_, i) => ({
