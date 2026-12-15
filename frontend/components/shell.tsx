@@ -15,6 +15,7 @@ import { Toaster } from "sonner";
 import { ThemeToggle } from "./theme-toggle";
 import { useWorkspace } from "./auth-gate";
 import { PointerLight } from "./pointer-light";
+import { MotionProvider, useMotion } from "./motion";
 
 export function Mark() {
   return (
@@ -36,6 +37,14 @@ export function Mark() {
   );
 }
 export function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <MotionProvider>
+      <Content>{children}</Content>
+    </MotionProvider>
+  );
+}
+function Content({ children }: { children: React.ReactNode }) {
+  const { playing } = useMotion();
   const path = usePathname();
   const { profile, ai, settings, busy, error, refresh } = useWorkspace();
   const links = [
@@ -45,9 +54,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
     ["/history", "History", History],
   ] as const;
   return (
-    <div className={path === "/" ? "scene showcase" : "scene workspace"}>
+    <div
+      className={path === "/" ? "scene showcase" : "scene workspace"}
+      data-motion={playing ? "on" : "off"}
+    >
       <div className="landscape" aria-hidden />
-      <PointerLight />
+      {playing && <PointerLight />}
       <div className="stars" aria-hidden />
       <header className="mast">
         <Link href="/" className="logo">

@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useWorkspace } from "./auth-gate";
+import { AuroraSky } from "./aurora-sky";
+import { MotionButton } from "./motion";
 import { Dialog } from "./ui/dialog";
 import { api } from "@/lib/api";
 import {
@@ -499,6 +501,8 @@ export function Desk() {
         </div>
       ) : (
         <div className="intro">
+          <AuroraSky studio/>
+          <MotionButton/>
           <div className="eyebrow">
             <span /> MULTILINGUAL RESEARCH <span />
           </div>

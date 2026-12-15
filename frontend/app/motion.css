@@ -1,0 +1,204 @@
+.aurora-sky {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.sky-av .aurora-sky {
+  z-index: 1;
+  mix-blend-mode: screen;
+}
+.day .sky-av .aurora-sky {
+  mix-blend-mode: multiply;
+  opacity: 0.78;
+}
+.scene[data-motion="off"]
+  :is(.landing, .desk .intro, .stars, .logo, .composer, .suggest),
+.scene[data-motion="off"] :is(.landing, .desk .intro, .logo, .suggest) *,
+.scene[data-motion="off"] :is(.landing, .desk .intro, .composer) *::before,
+.scene[data-motion="off"] :is(.landing, .desk .intro, .composer) *::after,
+.scene[data-motion="off"] .composer:before {
+  animation: none !important;
+  transition: none !important;
+}
+.scene[data-motion="on"] .logo svg {
+  animation: av-spin 24s linear infinite;
+}
+.scene .logo:hover svg {
+  scale: 1.12;
+}
+@keyframes av-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.workspace main:has(.intro) {
+  animation: none;
+}
+.workspace .intro .aurora-sky {
+  position: fixed;
+  height: 100svh;
+  z-index: -1;
+  opacity: 0.76;
+  mask-image: linear-gradient(90deg, black, #0003 36%, #0003 64%, black);
+  transition: opacity 0.75s;
+}
+.day .workspace .intro .aurora-sky {
+  mix-blend-mode: multiply;
+  opacity: 0.6;
+}
+.workspace .desk:has(.intro) {
+  animation: none;
+}
+.workspace .desk:has(.composer:focus-within) .aurora-sky {
+  opacity: 0.22;
+}
+.workspace .intro .motion-av {
+  position: absolute;
+  top: auto;
+  bottom: 72px;
+  right: 4vw;
+  height: 36px;
+  width: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: var(--layer);
+  z-index: 1;
+}
+.workspace .intro .motion-av:hover {
+  color: var(--fg);
+  border-color: var(--lav);
+}
+.workspace .intro h1 {
+  font:
+    500 clamp(50px, 5.7vw, 81px)/1.12 "Geist Variable",
+    sans-serif;
+  letter-spacing: -0.064em;
+  margin: 18px 0;
+  text-wrap: balance;
+}
+.workspace .intro em {
+  font: italic 1.16em/1 var(--serif);
+  letter-spacing: -0.038em;
+  color: var(--lav);
+}
+.workspace .intro .eyebrow {
+  color: var(--lav);
+}
+.workspace .intro p {
+  color: var(--muted);
+  text-shadow: none;
+}
+.workspace .desk:has(.intro) .composer {
+  background:
+    linear-gradient(120deg, #9682ff1a, transparent 68%, #11efff09),
+    color-mix(in srgb, var(--layer) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lav) 38%, transparent);
+  box-shadow:
+    inset 0 1px 0 #ffffff1a,
+    0 15px 62px #30208522;
+  position: relative;
+  transition:
+    box-shadow 0.4s,
+    border-color 0.38s;
+}
+.workspace .desk:has(.intro) .composer:focus-within {
+  border-color: var(--lav);
+  box-shadow:
+    0 0 0 4px #9281ff17,
+    0 8px 50px #7455eb2b;
+}
+.intro ~ .suggest button {
+  background: var(--layer);
+  color: var(--fg);
+  border: 1px solid var(--line);
+}
+.intro ~ .suggest button:hover {
+  border-color: var(--lav);
+  transform: translateY(-4px);
+}
+.intro ~ .suggest button:hover svg:last-child {
+  translate: 2px -2px;
+}
+.workspace .intro :is(.eyebrow, h1, p),
+.workspace .intro ~ :is(.composer, .suggest, .format-line) {
+  animation: rise 0.7s backwards;
+}
+.workspace .intro h1 {
+  animation-delay: 0.08s;
+}
+.workspace .intro p {
+  animation-delay: 0.16s;
+}
+.workspace .intro ~ .composer {
+  animation-delay: 0.22s;
+}
+.workspace .intro ~ .suggest {
+  animation-delay: 0.3s;
+}
+.workspace .intro ~ .format-line {
+  animation-delay: 0.36s;
+}
+.workspace .mast nav a[aria-current] svg {
+  animation: av-pop 0.6s cubic-bezier(0.21, 1.58, 0.57, 1);
+}
+@keyframes av-pop {
+  from {
+    transform: rotate(-30deg) scale(0.4);
+  }
+}
+.workspace .row,
+.workspace .suggest svg,
+.workspace .studio .topbar button,
+.workspace .tabs-av button {
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s,
+    translate 0.3s,
+    box-shadow 0.3s;
+}
+.workspace .row:hover {
+  background-color: #a192ff17;
+  translate: 3px 0;
+}
+.workspace .studio .topbar button:hover,
+.workspace .tabs-av button:hover {
+  background-color: #ae96fc1f;
+}
+.workspace .studio .send:enabled:hover svg,
+.workspace .composer .send:enabled:hover svg {
+  animation: av-fly 0.55s ease-out;
+}
+@keyframes av-fly {
+  40% {
+    translate: 0 -7px;
+    opacity: 0;
+  }
+  41% {
+    translate: 0 8px;
+    opacity: 0;
+  }
+}
+@media (max-width: 660px) {
+  .workspace .intro h1 {
+    font-size: clamp(43px, 11.5vw, 60px);
+  }
+  .workspace .intro .motion-av {
+    height: 32px;
+    width: 32px;
+    top: auto;
+    bottom: 14px;
+    right: calc(50% - 16px);
+  }
+  .workspace .intro .aurora-sky {
+    mask-image: linear-gradient(black, #0004 35%, #0006 56%, black 80%);
+  }
+  .workspace .intro {
+    margin-bottom: 26px;
+  }
+}

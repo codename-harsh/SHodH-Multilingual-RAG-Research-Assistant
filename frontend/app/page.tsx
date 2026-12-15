@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   ArrowRight,
   Play,
+  Pause,
   Sparkles,
   Search,
   BookOpen,
@@ -21,11 +22,12 @@ import {
   Quote,
   ScanText,
   PenLine,
-  Pause,
   AudioLines,
 } from "lucide-react";
 import { indexPDF } from "@/lib/library";
 import { useWorkspace } from "@/components/auth-gate";
+import { AuroraSky } from "@/components/aurora-sky";
+import { MotionButton, useMotion } from "@/components/motion";
 import { toast } from "sonner";
 import "./landing.css";
 
@@ -125,9 +127,90 @@ const tools = [
   },
 ];
 
+// Illustrations use the same sample passages as the hands-on preview above.
+function ToolIllustration({ tool }: { tool: (typeof tools)[number] }) {
+  const Icon = tool.icon;
+  let content;
+  switch (Icon) {
+    case AudioLines:
+      content = (
+        <div className="waveform">
+          {Array.from({ length: 34 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                animationDelay: -i * 0.13 + "s",
+                height: 10 + 52 * Math.sin(i * 0.37) ** 2 + "px",
+              }}
+            />
+          ))}
+        </div>
+      );
+      break;
+    case Network:
+      content = (
+        <div className="map-av">
+          <svg viewBox="0 0 320 130" preserveAspectRatio="none">
+            <path d="M160 65 Q110 65 65 27M160 65 Q215 65 255 24 M160 65 Q140 98 58 108 M160 65 Q180 98 265 108" />
+          </svg>
+          {[
+            "Alpine lakes",
+            "Glacial flour",
+            "Clarity",
+            "Thermocline",
+            "Secchi disk",
+          ].map((term) => (
+            <span key={term}>{term}</span>
+          ))}
+        </div>
+      );
+      break;
+    case Languages:
+      content = (
+        <div className="language-av">
+          <span lang="hi">झीलें नीली क्यों दिखती हैं?</span>
+          <span>Why do lakes look blue?</span>
+        </div>
+      );
+      break;
+    case GraduationCap:
+      content = (
+        <div className="mini-flip">
+          <span>{passages[2][2]}</span>
+          <span>{passages[2][3]}</span>
+        </div>
+      );
+      break;
+    case Globe2:
+      content = (
+        <div className="mini-search">
+          <Search size={17} />
+          <span>Alpine lake water clarity</span>
+        </div>
+      );
+      break;
+    default:
+      content = (
+        <div className="mini-paper">
+          <small>Alpine Lakes.pdf　/　p. 2</small>
+          <p>
+            The <mark>thermocline</mark> is the zone where temperature falls
+            rapidly with depth.
+          </p>
+          {Icon === ScanText ? <i className="scan-av" /> : <Icon size={19} />}
+        </div>
+      );
+  }
+  return (
+    <div className="illustration-av" aria-hidden="true">
+      {content}
+    </div>
+  );
+}
+
 function Tour() {
   const [selected, select] = useState(0);
-  const { icon: Icon, heading, text, href, action } = tools[selected];
+  const { heading, text, href, action } = tools[selected];
   return (
     <section className="av-tools" id="tools" aria-label="Research tools">
       <div className="story">
@@ -150,12 +233,7 @@ function Tour() {
       </div>
       <div className="av-panels story">
         <div className="tour-card" aria-live="polite">
-          <div className="orbits" aria-hidden>
-            <i />
-            <i />
-            <i />
-            <Icon key={selected} size={38} />
-          </div>
+          <ToolIllustration tool={tools[selected]} key={selected} />
           <div key={heading}>
             <h3>{heading}</h3>
             <p>{text}</p>
@@ -197,7 +275,38 @@ export default function Home() {
   const ref = useRef<HTMLDivElement>(null);
   const [title, quote, question, word] = passages[page];
 
-  const [paused, pause] = useState(false);
+  const { playing } = useMotion();
+  const [guided, guide] = useState(false);
+  const preview = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!guided) return;
+    if (!playing) {
+      guide(false);
+      return;
+    }
+    const stop = () => guide(false);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) stop();
+    });
+    observer.observe(preview.current!);
+    document.addEventListener("visibilitychange", stop);
+    const timer = window.setTimeout(
+      () => {
+        if (!reveal) flip(true);
+        else if (page === passages.length - 1) guide(false);
+        else {
+          go(page + 1);
+          flip(false);
+        }
+      },
+      reveal ? 2700 : 4300,
+    );
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", stop);
+      clearTimeout(timer);
+    };
+  }, [page, reveal, guided, playing]);
   const [before, after] = quote.split(word);
   useEffect(() => {
     const root = ref.current!;
@@ -249,6 +358,7 @@ export default function Home() {
     };
   }, []);
   function choose(i: number) {
+    guide(false);
     go(i);
     flip(false);
   }
@@ -280,11 +390,11 @@ export default function Home() {
   }
 
   return (
-    <div className="landing" ref={ref} data-paused={paused}>
+    <div className="landing" ref={ref} data-paused={!playing}>
       <section className="hero-av">
         <div className="sky-av" aria-hidden>
           <div className="peaks" />
-          <div className="shimmer-av" />
+          <AuroraSky />
           <i />
           <i />
           <i />
@@ -311,6 +421,7 @@ export default function Home() {
         </div>
         <div
           className="stage-av"
+          ref={preview}
           id="preview"
           aria-label="Interactive sample"
           role="region"
@@ -395,21 +506,43 @@ export default function Home() {
               <div aria-live="polite" key={page + "-" + reveal}>
                 {reveal ? word : question}
               </div>
-              <button aria-pressed={reveal} onClick={() => flip(!reveal)}>
+              <button
+                aria-pressed={reveal}
+                onClick={() => {
+                  guide(false);
+                  flip(!reveal);
+                }}
+              >
                 <RotateCw size={14} />
                 {reveal ? "Show question" : "Reveal answer"}
               </button>
             </div>
           </div>
+          {playing && (
+            <button
+              className="guide-toggle"
+              onClick={() => {
+                if (!guided && page === passages.length - 1 && reveal)
+                  choose(0);
+                guide(!guided);
+              }}
+            >
+              {guided ? <Pause size={14} /> : <Play size={14} />}
+              {guided ? "Pause walkthrough" : "Play walkthrough"}
+              <span className="guide-track" aria-hidden>
+                {passages.map((_, i) => (
+                  <i
+                    key={i}
+                    data-step={
+                      i === page ? "active" : i < page ? "done" : "next"
+                    }
+                  />
+                ))}
+              </span>
+            </button>
+          )}
         </div>
-        <button
-          className="motion-av"
-          onClick={() => pause(!paused)}
-          aria-label={paused ? "Play animations" : "Pause animations"}
-          title={paused ? "Play animations" : "Pause animations"}
-        >
-          {paused ? <Play size={14} /> : <Pause size={14} />}
-        </button>
+        <MotionButton />
       </section>
       <Tour />
       <section className="story end-av">
