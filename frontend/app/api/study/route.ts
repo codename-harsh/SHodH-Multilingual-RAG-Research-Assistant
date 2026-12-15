@@ -281,6 +281,11 @@ export async function POST(req: Request) {
       );
     return reply({ answer: text, refs, model, method });
   } catch (error) {
+    if (error instanceof Error && error.message === "verification")
+      return fail(
+        "OpenRouter could not confirm free access. Try later or use on-device search.",
+        503,
+      );
     if (error instanceof Error && error.message === "tier")
       return fail(
         "OpenRouter free account eligibility could not be verified. Choose on-device search.",

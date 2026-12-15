@@ -8,7 +8,21 @@ const notices = {
     "OpenRouter did not connect. Retry or continue with local tools.",
   "link-expired":
     "The OpenRouter connection request expired. Authorize again in this tab.",
-  tier: "This OpenRouter account could not be verified for free access. Local tools are available.",
+  "link-denied":
+    "OpenRouter access was declined. You can keep using the workspace without AI.",
+  "link-state":
+    "This OpenRouter return did not match the latest request. Close older authorization tabs and try again here.",
+  "link-session":
+    "Your workspace session changed. Sign in to the original Google account before connecting OpenRouter.",
+  "link-exchange":
+    "OpenRouter could not finish exchanging the authorization code. Start a new connection instead of reloading the previous page.",
+  "link-check":
+    "OpenRouter’s free access check is temporarily unavailable. Try again later. No key was saved.",
+  "link-quota":
+    "OpenRouter is limiting requests. Wait a few minutes before trying again.",
+  "link-storage":
+    "The workspace could not save your OpenRouter connection. Try again later.",
+  tier: "This OpenRouter account is not on the free tier. You can continue using local tools.",
 };
 
 export function googleFailure(params: URLSearchParams) {

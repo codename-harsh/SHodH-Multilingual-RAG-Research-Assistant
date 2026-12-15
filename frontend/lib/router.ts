@@ -1,15 +1,7 @@
 import { shortlistModels, type Model } from "./routing";
+import { freeAccount } from "./openrouter-link";
 const backoff = new Map<string, number>();
 const root = "https://openrouter.ai/api/v1/";
-export async function freeAccount(key: string) {
-  const r = await fetch(root + "key", {
-    headers: { Authorization: "Bearer " + key },
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.timeout(7000),
-  });
-  return r.ok && (await r.json()).data?.is_free_tier === true;
-}
 export async function catalogue() {
   const r = await fetch(root + "models", {
     cache: "no-store",
