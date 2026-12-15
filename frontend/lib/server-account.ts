@@ -2,25 +2,15 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
+import { options, hasSession, sessionName, authConfig } from "./session";
+export { options };
 const env = process.env;
-export const origin = env.ANVYRITH_ORIGIN;
-export const configured = !!(
-  origin?.startsWith("https://") &&
-  env.SUPABASE_URL &&
-  env.SUPABASE_PUBLISHABLE_KEY &&
-  env.SUPABASE_SERVICE_ROLE_KEY &&
-  env.STUDIO_ENCRYPTION_KEY?.match(/^[a-f0-9]{64}$/i)
-);
-export const options = {
-  httpOnly: true,
-  secure: true,
-  sameSite: "lax" as const,
-  path: "/",
-};
+const config = authConfig(env);
+export const { origin, configured } = config;
 export async function server() {
   const jar = await cookies();
-  return createServerClient(env.SUPABASE_URL!, env.SUPABASE_PUBLISHABLE_KEY!, {
-    cookieOptions: { name: "av-auth", ...options },
+  return createServerClient(config.url!, config.publishable!, {
+    cookieOptions: { name: sessionName, ...options },
     cookies: {
       getAll: () => jar.getAll(),
       setAll(list) {
@@ -35,13 +25,13 @@ export async function server() {
   });
 }
 export function admin() {
-  return createClient(env.SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
+  return createClient(config.url!, config.secret!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
 export async function account() {
   const jar = await cookies();
-  if (!jar.getAll().some((c) => /^av-auth(\.\d+)?$/.test(c.name))) return null;
+  if (!hasSession(jar.getAll())) return null;
   if (!configured) throw Error("Login unavailable");
   const db = await server(),
     {
