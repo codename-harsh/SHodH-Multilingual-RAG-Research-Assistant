@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from app.api import evaluate as evaluate_api
 
 EVALUATION_SCRIPT = Path(__file__).resolve().parents[2] / "evaluation" / "run_eval.py"
-SPEC = importlib.util.spec_from_file_location("shodh_run_eval", EVALUATION_SCRIPT)
+SPEC = importlib.util.spec_from_file_location("anvyrith_run_eval", EVALUATION_SCRIPT)
 run_eval = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(run_eval)
 
@@ -17,7 +17,7 @@ def test_golden_dataset_binds_to_the_indexed_sample(monkeypatch):
     run_eval.validate(entries)
     assert {row["language"] for row in entries} == {"en", "hi"}
     doc = "d119cfb0-fc01-4a97-94d9-57b1f0970064"
-    monkeypatch.setenv("SHODH_SAMPLE_ID", doc)
+    monkeypatch.setenv("ANVYRITH_SAMPLE_ID", doc)
     assert {row["doc_id"] for row in run_eval.bind_sample(entries)} == {doc}
     assert all(row["doc_id"] == "sample:alpine-lakes" for row in entries)
 

@@ -72,6 +72,12 @@ async def _run_task(doc_id: UUID, filename: str, upload_path: str) -> int:
         await engine.dispose()
 
 
-@celery_app.task(name="shodh.ingest_document")
+@celery_app.task(name="anvyrith.ingest_document")
 def ingest_document(doc_id: str, filename: str, upload_path: str) -> int:
     return asyncio.run(_run_task(UUID(doc_id), filename, upload_path))
+
+
+# Accept outstanding deliveries from workers deployed before the rename.
+@celery_app.task(name="shodh.ingest_document")
+def ingest_pending_document(doc_id: str, filename: str, upload_path: str) -> int:
+    return ingest_document(doc_id, filename, upload_path)

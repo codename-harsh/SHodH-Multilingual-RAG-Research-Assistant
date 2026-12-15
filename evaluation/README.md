@@ -1,4 +1,4 @@
-# Shodh Evaluation
+# ANVYRITH Evaluation
 
 The two-question sample in `golden_dataset/questions.json` covers English and Hindi. Select **AI answers**, then **Try sample PDF** and wait for indexing with default chunk settings. The runner resolves `sample:alpine-lakes` against all three indexed text hashes, so renaming an unrelated file cannot make it the reference document.
 

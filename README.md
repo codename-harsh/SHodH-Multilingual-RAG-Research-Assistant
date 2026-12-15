@@ -2,6 +2,8 @@
 
 > **Evidence-first multilingual RAG.**
 
+[Open ANVYRITH](https://anvyrith.vercel.app) · [Try the interactive demo](https://anvyrith.vercel.app/#preview)
+
 ANVYRITH combines a personal document studio with an optional shared FastAPI research index. The two workspaces store data separately.
 
 ## Try the personal studio
@@ -12,7 +14,7 @@ Choose **Explore Demo**, ask “What is a thermocline?” or “झील के
 - Optional Google sign-in, private storage and personal OpenRouter authorization require the [account setup](docs/studio.md#account-setup).
 - Guest AI uses a same-origin Next.js server function on Vercel. It needs no running PC, tunnel or shared API. Only selected text, questions, optional note context and requested visual pages go to the server and Gemini. Avoid confidential material. Use the AI button and select **On device** for local extraction and keyword search.
 - [Studio setup, limits and test procedure](docs/studio.md) covers personal AI, discovery, local OCR and export.
-- The optional **Shared index** accepts PDFs for asynchronous ingestion and retrieval with Cohere, Qdrant and Gemini. It persists extracted text, vectors and query logs. Existing SHODH configuration and database names remain compatible.
+- The optional **Shared index** accepts PDFs for asynchronous ingestion and retrieval with Cohere, Qdrant and Gemini. It persists extracted text, vectors and query logs. For existing installs, keep your database, collection and volume names. Use the same Compose project name when moving a checkout.
 
 ## Architecture
 
@@ -71,10 +73,10 @@ The sample PostgreSQL password is only for a private local development stack. Pr
 Optional backend API-key gate:
 
 ```dotenv
-SHODH_API_KEY=your_local_key
+ANVYRITH_API_KEY=your_local_key
 ```
 
-The connection form validates access against the backend and keeps the key in session storage for the specific endpoint. Disconnect to clear it. `NEXT_PUBLIC_REQUIRE_API_KEY=true` makes the field mandatory in the form. The server independently enforces `SHODH_API_KEY`. Never put the secret in a `NEXT_PUBLIC_*` variable.
+The connection form validates access against the backend and keeps the key in session storage for the specific endpoint. Disconnect to clear it. `NEXT_PUBLIC_REQUIRE_API_KEY=true` makes the field mandatory in the form. The server independently enforces `ANVYRITH_API_KEY`. Never put the secret in a `NEXT_PUBLIC_*` variable.
 
 Start the stack:
 
@@ -239,7 +241,7 @@ Open `http://localhost:3000`. For AI mode set Cohere and Gemini credentials in t
 
 The checked-in `render.yaml` describes a Render API, Celery worker, PostgreSQL database, and private Redis-compatible Key Value service. Qdrant Cloud and S3-compatible object storage are external managed services: configure their URLs and credentials in the Render environment group. PDFs use the bucket in hosted mode so the API and worker can run on separate machines. Local Docker Compose continues to use its shared local volume.
 
-Deploy the frontend separately on Vercel by importing this GitHub repository and setting **Root Directory** to `frontend`. Configure `NEXT_PUBLIC_API_URL` with the public Render API URL and `NEXT_PUBLIC_REQUIRE_API_KEY=true` before the production build. Configure the matching API key only on the backend as `SHODH_API_KEY`, and include the Vercel production origin in Render's `CORS_ORIGINS`.
+Deploy the frontend separately on Vercel by importing this GitHub repository and setting **Root Directory** to `frontend`. Configure `NEXT_PUBLIC_API_URL` with the public Render API URL and `NEXT_PUBLIC_REQUIRE_API_KEY=true` before the production build. Configure the matching API key only on the backend as `ANVYRITH_API_KEY`, and include the Vercel production origin in Render's `CORS_ORIGINS`.
 
 This shared API key is only a controlled-demo gate. It is not user authentication or tenant isolation. Do not put private documents or sensitive data in a public demo. A public multi-user launch still needs real user authentication, per-user document access control, rate limits, backups, and monitoring. The example resource sizes are starting points, not a claim of tested autoscaling capacity. Do not expose PostgreSQL, Redis, or Qdrant to the public internet.
 

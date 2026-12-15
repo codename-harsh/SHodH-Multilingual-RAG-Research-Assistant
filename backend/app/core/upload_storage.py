@@ -45,7 +45,7 @@ def materialize_pdf(reference: str) -> tuple[Path, bool]:
     bucket, separator, key = bucket_and_key.partition("/")
     if not separator or not bucket or not key:
         raise ValueError("Invalid S3 upload reference")
-    temporary = tempfile.NamedTemporaryFile(prefix="shodh-", suffix=".pdf", delete=False)
+    temporary = tempfile.NamedTemporaryFile(prefix="anvyrith-", suffix=".pdf", delete=False)
     temporary.close()
     path = Path(temporary.name)
     try:

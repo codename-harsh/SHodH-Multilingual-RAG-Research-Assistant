@@ -1,14 +1,14 @@
 databases:
-  - name: shodh-postgres
-    databaseName: shodh
-    user: shodh
+  - name: anvyrith-postgres
+    databaseName: anvyrith
+    user: anvyrith
     plan: 0.5c-1g
     region: singapore
     storageAutoscalingEnabled: true
 
 services:
   - type: keyvalue
-    name: shodh-redis
+    name: anvyrith-redis
     region: singapore
     plan: 256mb
     maxmemoryPolicy: noeviction
@@ -16,7 +16,7 @@ services:
     ipAllowList: []
 
   - type: web
-    name: shodh-api
+    name: anvyrith-api
     runtime: docker
     region: singapore
     plan: 1c-2g
@@ -36,7 +36,7 @@ services:
         sync: false
       - key: QDRANT_API_KEY
         sync: false
-      - key: SHODH_API_KEY
+      - key: ANVYRITH_API_KEY
         sync: false
       - key: CORS_ORIGINS
         sync: false
@@ -52,15 +52,15 @@ services:
         sync: false
       - key: DATABASE_URL
         fromDatabase:
-          name: shodh-postgres
+          name: anvyrith-postgres
           property: connectionString
       - key: REDIS_URL
         fromService:
           type: keyvalue
-          name: shodh-redis
+          name: anvyrith-redis
           property: connectionString
       - key: QDRANT_COLLECTION
-        value: shodh_docs
+        value: anvyrith_docs
       - key: UPLOAD_STORAGE_BACKEND
         value: s3
       - key: COHERE_EMBED_MODEL
@@ -81,7 +81,7 @@ services:
         value: "1"
 
   - type: worker
-    name: shodh-worker
+    name: anvyrith-worker
     runtime: docker
     region: singapore
     plan: 1c-2g
@@ -111,15 +111,15 @@ services:
         sync: false
       - key: DATABASE_URL
         fromDatabase:
-          name: shodh-postgres
+          name: anvyrith-postgres
           property: connectionString
       - key: REDIS_URL
         fromService:
           type: keyvalue
-          name: shodh-redis
+          name: anvyrith-redis
           property: connectionString
       - key: QDRANT_COLLECTION
-        value: shodh_docs
+        value: anvyrith_docs
       - key: UPLOAD_STORAGE_BACKEND
         value: s3
       - key: COHERE_EMBED_MODEL

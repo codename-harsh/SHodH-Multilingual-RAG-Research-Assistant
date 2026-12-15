@@ -17,7 +17,7 @@ services:
       - "127.0.0.1:6334:6334"
     volumes:
       - qdrant_data:/qdrant/storage
-    networks: [shodh]
+    networks: [anvyrith]
     healthcheck:
       # The upstream slim image does not guarantee an HTTP probe binary. The
       # API's /ready check verifies Qdrant's HTTP readiness before reporting ready.
@@ -42,15 +42,15 @@ services:
     image: postgres:17-alpine
     command: ["postgres", "-p", "${POSTGRES_PORT:-5432}"]
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-shodh}
-      POSTGRES_USER: ${POSTGRES_USER:-shodh}
+      POSTGRES_DB: ${POSTGRES_DB:-anvyrith}
+      POSTGRES_USER: ${POSTGRES_USER:-anvyrith}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:${POSTGRES_PORT:-5432}"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    networks: [shodh]
+    networks: [anvyrith]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p $${POSTGRES_PORT} -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -75,7 +75,7 @@ services:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
-    networks: [shodh]
+    networks: [anvyrith]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -99,21 +99,21 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: ${DATABASE_URL:-}
-      POSTGRES_USER: ${POSTGRES_USER:-shodh}
+      POSTGRES_USER: ${POSTGRES_USER:-anvyrith}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      POSTGRES_DB: ${POSTGRES_DB:-shodh}
+      POSTGRES_DB: ${POSTGRES_DB:-anvyrith}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
-      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-shodh_docs}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-anvyrith_docs}
       COHERE_API_KEY: ${COHERE_API_KEY:-}
       COHERE_EMBED_MODEL: ${COHERE_EMBED_MODEL:-embed-multilingual-v3.0}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
-      SHODH_API_KEY: ${SHODH_API_KEY:-}
-      SHODH_API_URL: ${SHODH_API_URL:-http://localhost:8000}
+      ANVYRITH_API_KEY: ${ANVYRITH_API_KEY:-${SHODH_API_KEY:-}}
+      ANVYRITH_API_URL: ${ANVYRITH_API_URL:-${SHODH_API_URL:-http://localhost:8000}}
       GEMINI_EVAL_MODEL: ${GEMINI_EVAL_MODEL:-gemini-3.1-flash-lite}
       GEMINI_EVAL_EMBED_MODEL: ${GEMINI_EVAL_EMBED_MODEL:-models/gemini-embedding-001}
       APP_ENV: ${APP_ENV:-development}
@@ -143,7 +143,7 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_healthy
-    networks: [shodh]
+    networks: [anvyrith]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')\""]
       interval: 5s
@@ -169,15 +169,15 @@ services:
     command: ["celery", "-A", "app.workers.celery_app.celery_app", "worker", "--loglevel=INFO", "--concurrency=${CELERY_CONCURRENCY:-2}"]
     environment:
       DATABASE_URL: ${DATABASE_URL:-}
-      POSTGRES_USER: ${POSTGRES_USER:-shodh}
+      POSTGRES_USER: ${POSTGRES_USER:-anvyrith}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
       POSTGRES_PORT: ${POSTGRES_PORT:-5432}
-      POSTGRES_DB: ${POSTGRES_DB:-shodh}
+      POSTGRES_DB: ${POSTGRES_DB:-anvyrith}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
-      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-shodh_docs}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-anvyrith_docs}
       COHERE_API_KEY: ${COHERE_API_KEY:-}
       COHERE_EMBED_MODEL: ${COHERE_EMBED_MODEL:-embed-multilingual-v3.0}
       APP_ENV: ${APP_ENV:-development}
@@ -203,7 +203,7 @@ services:
       - uploads:/data/uploads
       - worker_sparse_cache:/tmp/fastembed_cache
       - tokenizer_cache:/tmp/data-gym-cache
-    networks: [shodh]
+    networks: [anvyrith]
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.workers.celery_app.celery_app inspect ping --timeout=5 | python -c \"import sys; sys.exit(0 if 'pong' in sys.stdin.read() else 1)\""]
       interval: 15s
@@ -238,7 +238,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    networks: [shodh]
+    networks: [anvyrith]
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000 >/dev/null 2>&1 || exit 1"]
       interval: 5s
@@ -247,8 +247,8 @@ services:
       start_period: 15s
 
 networks:
-  shodh:
-    name: shodh
+  anvyrith:
+    name: anvyrith
     driver: bridge
 
 volumes:

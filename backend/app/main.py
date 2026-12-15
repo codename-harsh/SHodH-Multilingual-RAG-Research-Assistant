@@ -15,8 +15,8 @@ from app.api.evaluate import router as evaluate_router
 from app.core.config import get_settings
 from app.db.session import engine
 settings = get_settings()
-if settings.app_env.lower() in {"production", "prod"} and not settings.shodh_api_key:
-    raise RuntimeError("SHODH_API_KEY must be configured in production")
+if settings.app_env.lower() in {"production", "prod"} and not settings.anvyrith_api_key:
+    raise RuntimeError("ANVYRITH_API_KEY must be configured in production")
 
 app = FastAPI(
     title="ANVYRITH API",

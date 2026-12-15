@@ -1,8 +1,8 @@
 [tool.poetry]
-name = "shodh-backend"
+name = "anvyrith-backend"
 version = "0.1.0"
 description = "Multilingual RAG research assistant backend"
-authors = ["Shodh Team"]
+authors = ["ANVYRITH Team"]
 readme = "README.md"
 packages = [{include = "app"}]
 

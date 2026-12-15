@@ -14,8 +14,9 @@ from jinja2 import Template
 
 GOLDEN_PATH = Path(__file__).parent / "golden_dataset" / "questions.json"
 REPORT_DIR = Path(__file__).parent / "reports"
-API_URL = os.getenv("SHODH_API_URL", "http://localhost:8000")
-API_HEADERS = {"X-API-Key": os.environ["SHODH_API_KEY"]} if os.getenv("SHODH_API_KEY") else {}
+API_URL = os.getenv("ANVYRITH_API_URL") or os.getenv("SHODH_API_URL") or "http://localhost:8000"
+API_KEY = os.getenv("ANVYRITH_API_KEY") or os.getenv("SHODH_API_KEY")
+API_HEADERS = {"X-API-Key": API_KEY} if API_KEY else {}
 
 
 def load_golden() -> list[dict]:
@@ -38,7 +39,7 @@ def validate(entries: list[dict]) -> None:
 def bind_sample(entries: list[dict]) -> list[dict]:
     if not any(row["doc_id"] == "sample:alpine-lakes" for row in entries):
         return entries
-    doc_id = os.getenv("SHODH_SAMPLE_ID")
+    doc_id = os.getenv("ANVYRITH_SAMPLE_ID") or os.getenv("SHODH_SAMPLE_ID")
     if not doc_id:
         from app.api.evaluate import find_sample
         res = requests.get(f"{API_URL}/documents", headers=API_HEADERS, timeout=15)

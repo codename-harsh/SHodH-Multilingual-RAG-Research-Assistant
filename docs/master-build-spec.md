@@ -4,7 +4,7 @@ This document is the consolidated implementation brief for the complete ANVYRITH
 
 ## 1. Foundation and infrastructure
 
-Create a monorepo containing `backend`, `frontend`, `evaluation`, `docs`, CI, and deployment configuration. Backend uses Python 3.11 + FastAPI + Poetry. Frontend uses Next.js 15 + React 19 + Tailwind with shadcn-style primitives. Infrastructure uses Qdrant, PostgreSQL, Redis, FastAPI, a separate Celery worker, and Next.js, all on a shared `shodh` network with health checks.
+Create a monorepo containing `backend`, `frontend`, `evaluation`, `docs`, CI, and deployment configuration. Backend uses Python 3.11 + FastAPI + Poetry. Frontend uses Next.js 15 + React 19 + Tailwind with shadcn-style primitives. Infrastructure uses Qdrant, PostgreSQL, Redis, FastAPI, a separate Celery worker, and Next.js, all on a shared `anvyrith` network with health checks.
 
 The API exposes `GET /health`. The frontend has a restrained research-workspace landing page rather than a generic AI marketing template. `docker compose up --build` is the canonical local startup path.
 

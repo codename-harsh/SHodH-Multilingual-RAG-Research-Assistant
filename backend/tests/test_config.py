@@ -4,6 +4,21 @@ from sqlalchemy.engine import make_url
 from app.core.config import Settings
 
 
+def test_existing_access_gate_and_new_settings_precedence(monkeypatch):
+    monkeypatch.delenv("ANVYRITH_API_KEY", raising=False)
+    monkeypatch.delenv("ANVYRITH_API_URL", raising=False)
+    monkeypatch.setenv("SHODH_API_KEY", "old-value")
+    monkeypatch.setenv("SHODH_API_URL", "https://old.example")
+    before = Settings(_env_file=None)
+    assert before.anvyrith_api_key == "old-value"
+    assert before.anvyrith_api_url == "https://old.example"
+    monkeypatch.setenv("ANVYRITH_API_KEY", "new-value")
+    monkeypatch.setenv("ANVYRITH_API_URL", "https://new.example")
+    after = Settings(_env_file=None)
+    assert after.anvyrith_api_key == "new-value"
+    assert after.anvyrith_api_url == "https://new.example"
+
+
 def test_database_url_is_built_with_escaped_password():
     settings = Settings(postgres_user="dev", postgres_password="p@ss:/#word", postgres_host="postgres")
 

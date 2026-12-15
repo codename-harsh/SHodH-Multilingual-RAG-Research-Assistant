@@ -108,4 +108,5 @@ def test_celery_application_registers_ingestion_task():
 
     celery_app.loader.import_default_modules()
 
+    assert "anvyrith.ingest_document" in celery_app.tasks
     assert "shodh.ingest_document" in celery_app.tasks

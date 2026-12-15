@@ -108,12 +108,12 @@ async def _run():
         doc_id = await asyncio.to_thread(find_sample, documents)
         if not doc_id:
             raise HTTPException(409, "In the shared index, open Try sample PDF and wait for indexing, then run evaluation again.")
-        environment["SHODH_SAMPLE_ID"] = str(UUID(doc_id))
+        environment["ANVYRITH_SAMPLE_ID"] = str(UUID(doc_id))
     environment.update({
         "COHERE_API_KEY": settings.cohere_api_key,
         "GEMINI_API_KEY": settings.gemini_api_key,
-        "SHODH_API_KEY": settings.shodh_api_key,
-        "SHODH_API_URL": settings.shodh_api_url,
+        "ANVYRITH_API_KEY": settings.anvyrith_api_key,
+        "ANVYRITH_API_URL": settings.anvyrith_api_url,
         "GEMINI_EVAL_MODEL": settings.gemini_eval_model,
         "GEMINI_EVAL_EMBED_MODEL": settings.gemini_eval_embed_model,
     })

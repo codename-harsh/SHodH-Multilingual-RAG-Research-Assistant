@@ -35,6 +35,7 @@ class QdrantDocumentStore:
         sparse_vectors = list(self.sparse_model.embed([chunk.text for chunk in chunks]))
         points: list[models.PointStruct] = []
         for chunk, dense, sparse in zip(chunks, dense_vectors, sparse_vectors, strict=True):
+            # This permanent UUID namespace keeps retries idempotent in existing collections.
             point_id = str(uuid5(NAMESPACE_URL, f"shodh:{doc_id}:{chunk.chunk_id}"))
             try:
                 language = detect(chunk.text)

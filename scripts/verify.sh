@@ -7,7 +7,7 @@ import yaml
 with open('docker-compose.yml') as f:
     compose = yaml.safe_load(f)
 assert set(compose['services']) == {'qdrant', 'postgres', 'redis', 'backend', 'worker', 'frontend'}
-assert compose['networks']['shodh']['name'] == 'shodh'
+assert compose['networks']['anvyrith']['name'] == 'anvyrith'
 print('Static repository checks passed.')
 PY
 

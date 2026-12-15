@@ -1,4 +1,4 @@
-# Shodh Backend
+# ANVYRITH Backend
 
 FastAPI service for ingestion, hybrid retrieval, generation, query history, and evaluation.
 
