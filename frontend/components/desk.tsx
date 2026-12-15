@@ -1,5 +1,6 @@
 "use client";
 import { locationLabel } from "@/lib/research";
+import { answerParts } from "@/lib/answer-parts";
 import { community, publicLink } from "@/lib/web-search";
 import dynamic from "next/dynamic";
 const Studio = dynamic(() => import("./studio"), {
@@ -58,6 +59,16 @@ export function Answer({
 }) {
   const [copied, setCopied] = useState(false);
   const citations = entry.citations ?? [];
+  function revealSource(index: number) {
+    const source = citations[index];
+    if (!source) return;
+    if (jump) return jump(source);
+    const details = document.getElementById(entry.id + "-" + index);
+    if (details instanceof HTMLDetailsElement) {
+      details.open = true;
+      details.querySelector("summary")?.focus();
+    }
+  }
   return (
     <article className="answer">
       <h2 dir="auto">{entry.question}</h2>
@@ -94,72 +105,53 @@ export function Answer({
         </div>
       )}
       <p dir="auto" className="whitespace-pre-wrap leading-7">
-        {entry.answer
-          .replace(/^#{1,6}\s+(.+)$/gm, "**$1**")
-          .replace(/^([ \t]*)[*-]\s+/gm, "$1• ")
-          .split(
-            /(\[S\d+\]|\[\s*page\s+\d+\s*,\s*chunk\s+[^\]]+\]|\*\*[^*]+\*\*)/gi,
-          )
-          .map((part, i) => {
-            if (part.startsWith("**"))
-              return <strong key={i}>{part.slice(2, -2)}</strong>;
-            const marker = part.match(/^\[S(\d+)\]$/);
-            if (marker) {
-              const c = citations[Number(marker[1]) - 1];
-              if (c?.web) {
-                const link = publicLink(c.web.url);
-                return link ? (
-                  <a
-                    className="cite web-cite"
-                    key={i}
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={c.filename}
-                  >
-                    S{marker[1]} · {link.hostname.replace(/^www\./, "")} ↗
-                  </a>
-                ) : null;
-              }
-              if (!jump) return part;
-              return c ? (
-                <button
-                  className="cite"
+        {answerParts(entry.answer).map(({ text: part, style }, i) => {
+          const marker = part.match(/^\[S(\d+)\]$/i);
+          if (marker) {
+            const c = citations[Number(marker[1]) - 1];
+            if (c?.web) {
+              const link = publicLink(c.web.url);
+              return link ? (
+                <a
+                  className="cite web-cite"
                   key={i}
-                  onClick={() => jump(c)}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   title={c.filename}
                 >
-                  S{marker[1]} · {locationLabel(c.filename, true)} {c.page}
-                </button>
+                  S{marker[1]} · {link.hostname.replace(/^www\./, "")} ↗
+                </a>
               ) : null;
             }
-            const m = part.match(
-              /^\[\s*page\s+(\d+)\s*,\s*chunk\s+([^\]]+)\]/i,
-            );
-            if (!m) return part;
-            const j = citations.findIndex(
-              (c) => c.page === Number(m[1]) && c.chunk_id === m[2].trim(),
-            );
-            return j < 0 ? (
-              part
-            ) : (
+            return c ? (
               <button
-                key={i}
                 className="cite"
-                onClick={() => {
-                  const el = document.getElementById(
-                    entry.id + "-" + j,
-                  ) as HTMLDetailsElement;
-                  el.open = true;
-                  jump?.(citations[j]);
-                  el.scrollIntoView({ block: "nearest" });
-                  el.querySelector("summary")?.focus();
-                }}
+                key={i}
+                onClick={() => revealSource(Number(marker[1]) - 1)}
+                title={c.filename}
               >
-                p. {m[1]}
+                S{marker[1]} · {locationLabel(c.filename, true)} {c.page}
               </button>
-            );
-          })}
+            ) : null;
+          }
+          const m = part.match(/^\[\s*page\s+(\d+)\s*,\s*chunk\s+([^\]]+)\]/i);
+          if (!m) {
+            if (style === "strong") return <strong key={i}>{part}</strong>;
+            if (style === "em") return <em key={i}>{part}</em>;
+            return part;
+          }
+          const j = citations.findIndex(
+            (c) => c.page === Number(m[1]) && c.chunk_id === m[2].trim(),
+          );
+          return j < 0 ? (
+            part
+          ) : (
+            <button key={i} className="cite" onClick={() => revealSource(j)}>
+              p. {m[1]}
+            </button>
+          );
+        })}
       </p>
       {citations.length > 0 && (
         <h3 className="mt-6 mb-2 text-xs font-semibold">
@@ -500,7 +492,11 @@ export function Desk() {
         </div>
       ) : (
         <WorkspaceTitle section="Studio" upload={uploading && !doc}>
-          {uploading && !doc ? "Drop a file here or choose one from your device." : selected ? selected.filename : "Ask a question in your language and follow the answer back to the page."}
+          {uploading && !doc
+            ? "Drop a file here or choose one from your device."
+            : selected
+              ? selected.filename
+              : "Ask a question in your language and follow the answer back to the page."}
         </WorkspaceTitle>
       )}
       <form
@@ -605,7 +601,10 @@ export function Desk() {
             <ArrowUpRight />
           </button>
           {!ai ? (
-            <button aria-expanded={urlOpen} onClick={() => setUrlOpen(!urlOpen)}>
+            <button
+              aria-expanded={urlOpen}
+              onClick={() => setUrlOpen(!urlOpen)}
+            >
               <Globe2 />
               Import URL
               <ArrowUpRight />
