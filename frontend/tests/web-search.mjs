@@ -63,6 +63,20 @@ test("Free provider limit tries the independent index once and fails honestly wh
   );
 });
 import { ground, prompt } from "../lib/research.ts";
+
+test("Grouped citations from real model output map to the correct web and PDF evidence", () => {
+  assert.deepEqual(
+    ground("Paid [S1, S2, S6]. Details [ S6; S99; S1 ] [S3].", [1, 2, 3, 6]),
+    {
+      text: "Paid [S1] [S2] [S6]. Details [S6] [S1] [S3].",
+      refs: [1, 2, 6, 3],
+    },
+  );
+  assert.deepEqual(ground("स्रोत [s2، 2، S4] [S99, S100]", [2, 4]), {
+    text: "स्रोत [S2] [S4]",
+    refs: [2, 4],
+  });
+});
 const block = (url, text) =>
   "Title: Program FAQ\nURL: " +
   url +

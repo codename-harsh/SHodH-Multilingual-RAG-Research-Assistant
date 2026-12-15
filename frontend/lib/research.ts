@@ -141,12 +141,21 @@ export function changes(a: string, b: string) {
 }
 export function ground(answer: string, allowed: number[]) {
   const refs: number[] = [];
-  const text = answer.replace(/\[(?:S)?(\d+)\]/gi, (_, raw) => {
-    const n = Number(raw);
-    if (!allowed.includes(n)) return "";
-    if (!refs.includes(n)) refs.push(n);
-    return "[S" + n + "]";
-  });
+  // Providers may group sources in a single bracket. Normalize each group
+  // before the studio renumbers citations in order of first use.
+  const text = answer.replace(
+    /\[\s*(S?\d+(?:\s*[,;،、]\s*S?\d+)*)\s*\]/gi,
+    (_, group: string) => {
+      const ids = new Set((group.match(/\d+/g) || []).map(Number));
+      return [...ids]
+        .filter((id) => allowed.includes(id))
+        .map((id) => {
+          if (!refs.includes(id)) refs.push(id);
+          return "[S" + id + "]";
+        })
+        .join(" ");
+    },
+  );
   return { text: text.trim(), refs };
 }
 export function rank(
