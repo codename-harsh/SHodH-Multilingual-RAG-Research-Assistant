@@ -1,7 +1,7 @@
 "use client";
 import { locationLabel } from "@/lib/research";
 import { useState, useEffect, useRef } from "react";
-import { get, set } from "idb-keyval";
+import { get, set } from "@/lib/store";
 import {
   ArrowUp,
   ArrowLeft,
@@ -126,7 +126,7 @@ function formatEntry(e: Entry) {
   ].join("\n\n");
 }
 export default function Studio({ paper, initial, start, exit }: Props) {
-  const { cloud, docs, busy, setBusy, refresh } = useWorkspace();
+  const { cloud, profile, docs, busy, setBusy, refresh } = useWorkspace();
   const [source, setSource] = useState<LocalPaper>(),
     [error, setError] = useState(""),
     [status, setStatus] = useState("");
@@ -269,6 +269,10 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       setError("Enter a question or claim first.");
       return;
     }
+    if(mode && !sessionStorage.getItem("av-consent:"+(profile.id||"guest"))){
+ if(!confirm("Send selected excerpts, questions, prior context, optional notes and requested images to "+(profile.id?"OpenRouter and its selected providers":"Google Gemini on the shared guest allowance")+" for this session? Avoid private data. Cancel to keep the document local."))return
+ sessionStorage.setItem("av-consent:"+(profile.id||"guest"),"yes")
+ }
     setBusy(true);
     setError("");
     setStatus("Selecting passages…");
@@ -343,7 +347,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         let prior = include ? book.notes.slice(-1200) : "";
         if (
           job === "chat" &&
-          active?.model?.includes("gemini") &&
+          active?.model?.match(/gemini|OpenRouter/) &&
           active.conversation === conversation
         ) {
           prior +=
@@ -354,7 +358,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         }
         if (
           job === "viva" &&
-          active?.model?.includes("gemini") &&
+          active?.model?.match(/gemini|OpenRouter/) &&
           task === "viva" &&
           q !== "Begin a viva on the document."
         )
@@ -368,7 +372,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
           );
           const res = await fetch("/api/study", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json","x-ai-consent":"yes","x-workspace":profile.id||"guest","x-model":profile.id?sessionStorage.getItem("av-model")||"":"" },
             body: JSON.stringify({
               sources,
               question: q,
@@ -605,7 +609,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
           <div className="scroll content" ref={scroll}>
             {mode && (tab === "summary" || tab === "research") && (
               <small>
-                AI sends selected excerpts to Gemini. Avoid confidential
+                AI shares selected excerpts with {profile.id?"OpenRouter":"Gemini"}. Avoid confidential
                 documents.
               </small>
             )}
@@ -661,7 +665,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                   <div key={e.id}>
                     <Answer
                       entry={e}
-                      ai={!!e.model?.includes("gemini")}
+                      ai={!!e.model?.match(/gemini|OpenRouter/)}
                       jump={jump}
                     />
                     <div className="bar">
@@ -1064,7 +1068,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               </div>
               <small>
                 {mode
-                  ? "AI sends excerpts, questions, follow-up context and requested page images to Gemini. Avoid private data."
+                  ? (profile.id?"Personal AI · OpenRouter · free only":"Guest AI · Gemini · shared free quota")+" · Avoid private data."
                   : "On-device text search · no AI generation"}
               </small>
             </form>

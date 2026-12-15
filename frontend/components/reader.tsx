@@ -325,7 +325,7 @@ export function Reader({
                 }
               >
                 <ScanEye />
-                Analyze with Gemini
+                Analyze page
               </button>
             )}
           </>

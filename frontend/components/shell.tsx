@@ -36,7 +36,7 @@ export function Mark() {
 }
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { ai, settings, busy, error, refresh } = useWorkspace();
+  const { profile, ai, settings, busy, error, refresh } = useWorkspace();
   const links = [
     ["/", "Ask", MessagesSquare],
     ["/docs", "Library", BookOpen],
@@ -72,7 +72,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-2 justify-end">
           <button className="chip glass" onClick={settings} disabled={busy}>
             {ai ? <Cloud size={16} /> : <HardDrive size={16} />}
-            {ai ? "Shared index" : "Personal"}
+            {profile.connected?"AI Connected":profile.id?"Connect AI":profile.enabled?"Sign in":ai?"Shared index":"Personal"}
             <ChevronDown size={14} />
           </button>
           <ThemeToggle />

@@ -1,3 +1,6 @@
+import {account,personal} from "@/lib/server-account"
+import {generate} from "@/lib/router"
+import {access} from "@/lib/routing"
 import { ipAddress } from "@vercel/functions";
 import { jobs, prompt, ground, rank, type Job } from "@/lib/research";
 
@@ -15,7 +18,7 @@ function limit(key: string, max: number) {
   }
   return ++entry.count > max;
 }
-const key = () => process.env.ANVYRITH_GEMINI_API_KEY?.trim();
+const key = () => process.env.ANVYRITH_GUEST_FREE?.trim()==="confirmed" ? process.env.ANVYRITH_GEMINI_API_KEY?.trim() : undefined;
 function reply(body: unknown, status = 200) {
   return Response.json(body, {
     status,
@@ -60,9 +63,14 @@ export async function POST(req: Request) {
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return fail("Open the app to run AI.", 403);
-  if (!key())
-    return fail("Cloud AI is not configured. Switch to browser search.", 503);
-  if (limit("all", 45) || limit("ip:" + (ipAddress(req) || "local"), 12))
+  let user, secret
+  try{
+    user=await account()
+    secret=user?await personal(user.id):null
+  }catch{return fail("Sign in again to continue.",401)}
+  const route=access(user?.id||null,req.headers.get("x-workspace"),Boolean(secret),Boolean(key()))
+  if(route==="blocked"||req.headers.get("x-ai-consent")!=="yes")return fail("Check your AI connection and confirm document sharing.",403)
+  if (user?limit("account:"+user.id,12):limit("all", 30) || limit("ip:" + (ipAddress(req) || "local"), 8))
     return fail("Please wait a minute before asking again.", 429);
   if (Number(req.headers.get("content-length")) > 1800000)
     return fail("Request too large.", 413);
@@ -101,15 +109,15 @@ export async function POST(req: Request) {
     (job === "visual" ? !/^\/9j\/[A-Za-z0-9+/=]+$/.test(image) : !!image)
   )
     return fail("Check document, question or page size.");
-  const model = process.env.ANVYRITH_MODEL || "gemini-3.1-flash-lite";
+  let model = "gemini-3.1-flash-lite";
   const items: Source[] = sources;
   let ids = items.map((_, i) => i),
     method = "document excerpts";
   try {
-    if (["chat", "verify", "viva"].includes(job) && items.length > 1) {
+    if (route==="guest" && ["chat", "verify", "viva"].includes(job) && items.length > 1) {
       const embedding =
         "models/" +
-        (process.env.ANVYRITH_EMBED_MODEL || "gemini-embedding-001");
+        "gemini-embedding-001";
       try {
         const { embeddings } = await gemini(
           embedding.slice(7) + ":batchEmbedContents",
@@ -156,6 +164,10 @@ export async function POST(req: Request) {
     ];
     if (image)
       parts.push({ inlineData: { mimeType: "image/jpeg", data: image } });
+    let output=""
+    if(route==="personal"&&user&&secret){
+      const response=await generate(user.id,secret,job,prompt(job as Job),JSON.stringify(parts[0]),image,req.headers.get("x-model")||"");output=response.text;model="OpenRouter · "+response.model;
+    }else if(route==="guest"){
     const result = await gemini(
       model + ":generateContent",
       {
@@ -166,16 +178,18 @@ export async function POST(req: Request) {
       36000,
     );
     const candidate = result.candidates?.[0];
-    const output =
+    output =
       candidate?.content?.parts
         ?.filter((p: { thought?: boolean }) => !p.thought)
         .map((p: { text?: string }) => p.text)
         .join("") || "";
+    if(candidate?.finishReason==="MAX_TOKENS")output=""
+    }
     const { text, refs } = ground(
       output,
       ids.map((i) => i + 1),
     );
-    if (!text || candidate?.finishReason === "MAX_TOKENS")
+    if (!text)
       return fail(
         "No complete response. Narrow the question or select fewer documents.",
         422,
@@ -187,7 +201,9 @@ export async function POST(req: Request) {
       );
     return reply({ answer: text, refs, model, method });
   } catch (error) {
-    if (error instanceof Upstream && error.status === 429)
+    if(error instanceof Error&&error.message==="tier")return fail("OpenRouter free account eligibility could not be verified. Choose on-device search.",403)
+    if(error instanceof Error&&error.message==="models")return fail("No verified free model fits this request. Shorten your input or use on-device search.",503)
+    if ((error instanceof Upstream && error.status === 429)||(error instanceof Error&&error.message==="quota"))
       return fail(
         "AI quota reached. Try later or use the on-device tools.",
         429,

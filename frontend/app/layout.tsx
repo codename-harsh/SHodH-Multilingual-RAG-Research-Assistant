@@ -1,8 +1,10 @@
-import "@fontsource-variable/manrope";
+import "@fontsource-variable/geist"
+import {account,configured,personal} from "@/lib/server-account"
 import "@fontsource/instrument-serif/latin-400-italic.css";
 import "@fontsource/instrument-serif/latin-400.css";
 import "./globals.css";
 import "./studio.css";
+import "./aurora.css"
 import type { Metadata } from "next";
 import { AuthGate } from "@/components/auth-gate";
 import { Shell } from "@/components/shell";
@@ -15,13 +17,15 @@ export const metadata: Metadata = {
   description: "Multilingual RAG research assistant",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return (
+  const user=await account().catch(()=>undefined)
+ const profile={enabled:configured,id:user?.id||"",expired:user===undefined,connected:!!(user&&await personal(user.id).catch(()=>null))}
+ return (
     <html lang="en">
       <body>
-        <AuthGate cloud={Boolean(process.env.ANVYRITH_GEMINI_API_KEY?.trim())}>
+        <AuthGate profile={profile} cloud={user===null?process.env.ANVYRITH_GUEST_FREE?.trim()==="confirmed"&&Boolean(process.env.ANVYRITH_GEMINI_API_KEY?.trim()):profile.connected}>
           <Shell>{children}</Shell>
         </AuthGate>
       </body>

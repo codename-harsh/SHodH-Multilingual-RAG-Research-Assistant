@@ -11,9 +11,13 @@ import {
 import { Cloud, HardDrive, Check, X } from "lucide-react";
 import { api, endpoint, keyName } from "@/lib/api";
 import { localDocs, type Paper } from "@/lib/library";
+import {scope,request} from "@/lib/store"
+import {migrateGuest} from "@/lib/library"
 import { Dialog } from "@/components/ui/dialog";
 
+type Profile={enabled:boolean;id:string;expired:boolean;connected:boolean}
 type Workspace = {
+ profile:Profile;
   cloud: boolean;
   ai: boolean;
   docs: Paper[];
@@ -29,9 +33,10 @@ export const useWorkspace = () => useContext(Context)!;
 
 export function AuthGate({
   children,
-  cloud,
+  cloud,profile,
 }: {
   children: React.ReactNode;
+ profile:Profile;
   cloud: boolean;
 }) {
   const [ai, setAI] = useState(false);
@@ -47,10 +52,12 @@ export function AuthGate({
   const [ready, setReady] = useState(false);
   const request = useRef(0);
   useEffect(() => {
+    scope(profile.id)
+    if(profile.id||profile.expired){setAI(false);setReady(true);if(!profile.connected)setOpen(true);return}
     setHost(endpoint());
     setAI(!!endpoint() && sessionStorage.getItem("shodh:mode") === endpoint());
     setReady(true);
-  }, []);
+  }, [profile.id,profile.expired,profile.connected]);
   const refresh = useCallback(async () => {
     const current = ++request.current;
     setError("");
@@ -104,7 +111,7 @@ export function AuthGate({
   return (
     <Context.Provider
       value={{
-        cloud,
+        cloud,profile,
         ai,
         docs,
         loading,
@@ -115,14 +122,24 @@ export function AuthGate({
         error,
       }}
     >
-      <div key={String(ai)}>{children}</div>
+      <div key={String(ai)}>{profile.expired?<button className="primary m-10" onClick={settings}>Session expired · Sign in</button>:profile.id&&!ready?<p>Opening workspace…</p>:children}</div>
       <Dialog
         open={open}
         onClose={() => {
           if (!pending) setOpen(false);
         }}
-        title="Research mode"
+        title="Workspace & AI"
       >
+        {profile.enabled&&<section className="account-tools">
+        <p>{profile.id?profile.connected?"AI Connected · OpenRouter · free models only":"Connect your OpenRouter account to enable AI.": "Sign in to sync documents across devices. Authorize OpenRouter separately to use personal AI."}</p>
+        {(!profile.id?["google"]:profile.connected?["disconnect"]:["connect"]).map(action=><form key={action} method="post" action={"/api/account?action="+action}><button className="primary">{action==="google"?"Continue with Google":action==="connect"?"Authorize OpenRouter":"Disconnect OpenRouter"}</button></form>)}
+        {profile.connected&&<ModelPicker/>}
+        {profile.id&&<button className="chip" disabled={pending} onClick={async()=>{setPending(true);try{await migrateGuest();await refresh();setReason("Copied this browser’s documents and history.")}catch{setReason("Import incomplete. Check storage and retry.")}finally{setPending(false)}}}>Copy guest library to cloud</button>}
+        {(profile.id||profile.expired)&&<form method="post" action="/api/account?action=logout"><button>Sign out</button></form>}
+        {profile.id&&<details><summary>Delete account</summary><form method="post" action="/api/account?action=delete">Delete cloud files, notes and account permanently. Type DELETE to confirm.<input name="confirm" pattern="DELETE" required/><button>Delete permanently</button></form></details>}
+        {reason&&<p role="status">{reason}</p>}
+        </section>}
+        {!profile.id&&!profile.expired&&<>
         <button
           className="mode-card"
           disabled={pending}
@@ -195,7 +212,17 @@ export function AuthGate({
             <X size={15} /> Disconnect AI
           </button>
         )}
+      </>}
       </Dialog>
     </Context.Provider>
   );
+}
+
+function ModelPicker(){
+ const [models,list]=useState<string[]>([])
+ return <details onToggle={e=>{if(e.currentTarget.open)request("models").then(r=>r.json()).then(list).catch(()=>list([]))}}>
+ <summary>Free model preference</summary>
+ <select aria-label="Model preference" value={models.includes(sessionStorage.getItem("av-model")||"")?sessionStorage.getItem("av-model")||"":""} onChange={e=>{sessionStorage.setItem("av-model",e.target.value);list([...models])}}>
+ <option value="">Automatic</option>{models.map(m=><option key={m}>{m}</option>)}
+ </select></details>
 }

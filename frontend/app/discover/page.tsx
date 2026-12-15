@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { ArrowUpRight, Bookmark, Copy, Search } from "lucide-react";
 import { newResults, openAlexRows } from "@/lib/catalogue";
 import { toast } from "sonner";
-import { get, set } from "idb-keyval";
+import { get, set } from "@/lib/store";
 type Work = {
   title: string;
   year: number;
