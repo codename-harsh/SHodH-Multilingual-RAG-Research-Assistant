@@ -17,3 +17,6 @@ copyFileSync(
   "node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js",
   "public/ocr/tesseract-core-lstm.wasm.js",
 );
+
+for (const file of ["pdf.min.mjs", "pdf.worker.min.mjs"])
+  copyFileSync("node_modules/pdfjs-dist/build/" + file, "public/ocr/" + file);

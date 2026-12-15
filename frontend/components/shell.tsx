@@ -38,13 +38,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { profile, ai, settings, busy, error, refresh } = useWorkspace();
   const links = [
-    ["/", "Ask", MessagesSquare],
+    ["/chat", "Studio", MessagesSquare],
     ["/docs", "Library", BookOpen],
     ["/discover", "Discover", Telescope],
     ["/history", "History", History],
   ] as const;
   return (
-    <div className="scene">
+    <div className={path === "/" ? "scene showcase" : "scene workspace"}>
       <div className="landscape" aria-hidden />
       <div className="stars" aria-hidden />
       <header className="mast">
@@ -52,27 +52,44 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Mark />
           ANVYRITH
         </Link>
-        <nav className="glass">
-          {links.map(([url, label, Icon]) => (
-            <Link
-              key={url}
-              href={url}
-              aria-current={
-                path === url ||
-                (url === "/" && ["/chat", "/upload"].includes(path))
-                  ? "page"
-                  : undefined
-              }
-            >
-              <Icon size={16} />
-              {label}
-            </Link>
-          ))}
-        </nav>
+        {path === "/" ? (
+          <nav className="glass">
+            <a href="#tools">Features</a>
+            <Link href="/discover">Discover</Link>
+            <Link href="/docs">Library</Link>
+            <Link href="/chat">Studio ↗</Link>
+          </nav>
+        ) : (
+          <nav className="glass">
+            {links.map(([url, label, Icon]) => (
+              <Link
+                key={url}
+                href={url}
+                aria-current={
+                  path === url ||
+                  (url === "/chat" && ["/chat", "/upload"].includes(path))
+                    ? "page"
+                    : undefined
+                }
+              >
+                <Icon size={16} />
+                {label}
+              </Link>
+            ))}
+          </nav>
+        )}
         <div className="flex items-center gap-2 justify-end">
           <button className="chip glass" onClick={settings} disabled={busy}>
             {ai ? <Cloud size={16} /> : <HardDrive size={16} />}
-            {profile.connected?"AI Connected":profile.id?"Connect AI":profile.enabled?"Sign in":ai?"Shared index":"Personal"}
+            {profile.connected
+              ? "AI Connected"
+              : profile.id
+                ? "Connect AI"
+                : profile.enabled
+                  ? "Sign in"
+                  : ai
+                    ? "Shared index"
+                    : "Personal"}
             <ChevronDown size={14} />
           </button>
           <ThemeToggle />

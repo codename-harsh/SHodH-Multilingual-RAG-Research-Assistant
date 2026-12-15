@@ -1,5 +1,8 @@
 "use client";
 import { locationLabel } from "@/lib/research";
+import { Palette, Quiz, Tabs, Artifact } from "./tools";
+import { intent, selectChapter } from "@/lib/intent";
+import { loadPDF, paint } from "@/lib/imports";
 import { useState, useEffect, useRef } from "react";
 import { get, set } from "@/lib/store";
 import {
@@ -56,6 +59,7 @@ const choices = [
   ["chat", "Chat", MessagesSquare],
   ["summary", "Summary", FileText],
   ["revision", "Revision chart", Layers],
+  ["quiz", "Quiz", Check],
   ["notes", "Notes", StickyNote],
   ["map", "Concept map", Network],
   ["research", "Research", Sparkles],
@@ -80,6 +84,7 @@ type Book = {
   notes: string;
   clips: Clip[];
   done: string[];
+  quiz?: string[];
   project: string;
   others: string[];
 };
@@ -150,6 +155,22 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   const [summaryLanguage, setSummaryLanguage] = useState("English");
   const [lang, setLang] = useState("en-IN"),
     [exportType, exportAs] = useState("notes");
+  const [palette, commands] = useState(false),
+    [wide, widen] = useState(false),
+    [split, resize] = useState(51),
+    [study, subset] = useState<Passage[]>(),
+    [cards, cardView] = useState(false);
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        commands(true);
+      }
+      if (e.key === "Escape") widen(false);
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
   const [otherSource, openOther] = useState<LocalPaper>();
   const scroll = useRef<HTMLDivElement>(null);
   const docRef = useRef(paper.id);
@@ -164,7 +185,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     update(next);
     setSaved("Saving…");
     set("anvyrith:" + paper.id, next)
-      .then(() => setSaved("Saved on device"))
+      .then(() => setSaved(profile.id ? "Saved in cloud" : "Saved on device"))
       .catch(() => setSaved("Not saved · export a copy"));
   }
   useEffect(() => {
@@ -194,6 +215,8 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         ?.scrollIntoView({ block: "nearest" });
   }, [turns, tab]);
   function select(t: Tab) {
+    subset(undefined);
+    cardView(false);
     setTab(t);
     show(false);
     setError("");
@@ -258,21 +281,114 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       toast.error("Could not start dictation.");
     }
   }
+  const [engine, pickEngine] = useState(""),
+    [picker, pick] = useState(false),
+    [localOptions, list] = useState<string[]>([]),
+    [checking, check] = useState("");
+  function choose(name: string) {
+    setMode(!!name);
+    pickEngine(name === "cloud" ? "" : name);
+    pick(false);
+    localStorage.setItem("anvyrith-mode", name === "cloud" ? "ai" : "local");
+  }
+  const [consent, pendingRequest] = useState<null | (() => void)>(null);
+  const [stream, preview] = useState("");
   async function run(
     job: Job | "team",
     q: string,
     image?: string,
     visual?: Passage,
-  ) {
+  ): Promise<void> {
     if (busy || !source) return;
     if (!q.trim()) {
       setError("Enter a question or claim first.");
       return;
     }
-    if(mode && !sessionStorage.getItem("av-consent:"+(profile.id||"guest"))){
- if(!confirm("Send selected excerpts, questions, prior context, optional notes and requested images to "+(profile.id?"OpenRouter and its selected providers":"Google Gemini on the shared guest allowance")+" for this session? Avoid private data. Cancel to keep the document local."))return
- sessionStorage.setItem("av-consent:"+(profile.id||"guest"),"yes")
- }
+    if (job === "chat") {
+      const kind = intent(q);
+      if (
+        kind === "cards" ||
+        kind === "map" ||
+        kind === "quiz" ||
+        kind === "revision"
+      ) {
+        const rows = selectChapter(q, source.passages);
+        if (!rows.length) {
+          setError("No matching chapter heading. Try the whole document.");
+          return;
+        }
+        select(kind === "cards" ? "revision" : kind);
+        subset(rows);
+        cardView(kind === "cards");
+        ask("");
+        return;
+      }
+      if (kind === "compare" && !ids.length) {
+        toggle(true);
+        return;
+      }
+      if (
+        kind === "visual" &&
+        current?.filename.toLowerCase().endsWith(".pdf")
+      ) {
+        if (!mode) {
+          setError("Enable AI for diagram analysis.");
+          return;
+        }
+        try {
+          const pdf = await loadPDF(await current.file.arrayBuffer());
+          try {
+            const canvas = document.createElement("canvas");
+            await paint(await pdf.getPage(page), canvas, 1200);
+            return void run(
+              "visual",
+              q,
+              canvas.toDataURL("image/jpeg", 0.75).split(",")[1],
+              {
+                page,
+                chunk_id: "image-" + page,
+                text_snippet: "Page image " + page,
+              },
+            );
+          } finally {
+            await pdf.destroy();
+          }
+        } catch {
+          setError("Could not read this page.");
+          return;
+        }
+      }
+      if (kind !== "visual") job = kind;
+      if (
+        job === "chat" &&
+        active?.artifact &&
+        /^(modify|edit|revise|change|shorten|expand|regenerate|make it|add |remove |translate)/i.test(
+          q,
+        )
+      )
+        job = active.artifact as Job;
+    }
+    if (!mode && !["summary", "chat"].includes(job)) {
+      setError(
+        "This request needs AI. Local flashcards, quizzes and maps remain available.",
+      );
+      return;
+    }
+    if (engine && image) {
+      setError("Switch to connected AI for image analysis.");
+      return;
+    }
+    if (
+      mode &&
+      !engine &&
+      !sessionStorage.getItem("av-consent:" + (profile.id || "guest"))
+    ) {
+      pendingRequest(() => () => {
+        sessionStorage.setItem("av-consent:" + (profile.id || "guest"), "yes");
+        void run(job, q, image, visual);
+      });
+      return;
+    }
     setBusy(true);
     setError("");
     setStatus("Selecting passages…");
@@ -334,11 +450,17 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         }
         model = "On device · selected excerpts";
       } else {
-        const candidates = shortlist(
+        let candidates = shortlist(
           all,
           q,
           !["chat", "verify", "viva"].includes(job),
         );
+        if (engine)
+          candidates = (files as LocalPaper[]).flatMap((f) =>
+            candidates
+              .filter((c) => c.doc_id === f.id)
+              .slice(0, Math.floor(8 / files.length)),
+          );
         const sources = candidates.map((p) => ({
           text: p.text_snippet,
           doc: files.findIndex((f) => f!.id === p.doc_id),
@@ -347,7 +469,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         let prior = include ? book.notes.slice(-1200) : "";
         if (
           job === "chat" &&
-          active?.model?.match(/gemini|OpenRouter/) &&
+          active?.model?.match(/gemini|OpenRouter|Browser AI|Ollama/) &&
           active.conversation === conversation
         ) {
           prior +=
@@ -358,11 +480,17 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         }
         if (
           job === "viva" &&
-          active?.model?.match(/gemini|OpenRouter/) &&
+          active?.model?.match(/gemini|OpenRouter|Browser AI|Ollama/) &&
           task === "viva" &&
           q !== "Begin a viva on the document."
         )
           prior += "\nPrevious question: " + active.answer.slice(-1300);
+        if (active?.artifact && active.artifact === job)
+          prior +=
+            "\nDraft to revise (check against sources): " +
+            (active.draft || active.answer)
+              .replace(/\[S\d+\]/g, "")
+              .slice(0, 3800);
         const steps: string[] = [];
         for (const [i, stage] of pipeline.entries()) {
           setStatus(
@@ -370,23 +498,48 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               ? i + 1 + " / 5 · " + stage
               : "Reading " + sources.length + " passages") + "…",
           );
-          const res = await fetch("/api/study", {
-            method: "POST",
-            headers: { "Content-Type": "application/json","x-ai-consent":"yes","x-workspace":profile.id||"guest","x-model":profile.id?sessionStorage.getItem("av-model")||"":"" },
-            body: JSON.stringify({
-              sources,
-              question: q,
-              prior: prior.slice(-5400),
-              job: stage,
-              image,
-            }),
-            signal: AbortSignal.timeout(52000),
-          });
-          const data = await res.json().catch(() => null);
-          if (!res.ok || !data?.answer)
-            throw Error(
-              data?.detail || "AI unavailable. Choose On device to continue.",
-            );
+          let data;
+          if (engine) {
+            const { deviceAnswer } = await import("@/lib/device");
+            data = await deviceAnswer(engine, stage, q, sources, prior);
+          } else {
+            const res = await fetch("/api/study", {
+              method: "POST",
+              headers: {
+                Accept: "application/x-ndjson",
+                "Content-Type": "application/json",
+                "x-ai-consent": "yes",
+                "x-workspace": profile.id || "guest",
+                "x-model": profile.id
+                  ? sessionStorage.getItem("av-model") || ""
+                  : "",
+              },
+              body: JSON.stringify({
+                sources,
+                question: q,
+                prior: prior.slice(-5400),
+                job: stage,
+                image,
+              }),
+              signal: AbortSignal.timeout(52000),
+            });
+            if (
+              res.body &&
+              res.headers.get("content-type")?.includes("ndjson")
+            ) {
+              const { lines } = await import("@/lib/stream");
+              for await (const line of lines(res.body)) {
+                const frame = JSON.parse(line);
+                if (frame.preview) preview(frame.preview);
+                else data = frame;
+              }
+              preview("");
+            } else data = await res.json().catch(() => null);
+            if (!res.ok || !data?.answer)
+              throw Error(
+                data?.detail || "AI unavailable. Choose On device to continue.",
+              );
+          }
           steps.push(
             (pipeline.length > 1 ? "**" + stage.toUpperCase() + "**\n" : "") +
               data.answer,
@@ -416,6 +569,17 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         id: crypto.randomUUID(),
         doc_id: docRef.current,
         conversation,
+        artifact: [
+          "sheet",
+          "compare",
+          "report",
+          "review",
+          "slides",
+          "summary",
+          "proposal",
+        ].includes(job)
+          ? job
+          : undefined,
         question: q,
         answer,
         citations,
@@ -433,6 +597,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
           : (e as Error).message,
       );
     } finally {
+      preview("");
       setStatus("");
       setBusy(false);
     }
@@ -440,7 +605,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   if (!source || !current)
     return (
       <div className="empty">
-        {error || "Loading your document…"}
+        {error || <span className="skeleton-av">Loading your document…</span>}
         <button className="chip" onClick={exit}>
           Back
         </button>
@@ -478,8 +643,10 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   const shared = ids.length + 1;
   return (
     <section
+      style={{ "--split": split + "%" } as React.CSSProperties}
       className={
         "studio glass" +
+        (wide ? " fullscreen-av" : "") +
         (compact ? " compact" : "") +
         (showReader ? " inspect" : "")
       }
@@ -495,6 +662,21 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             passages
           </small>
         </div>
+        <button
+          title="Find text or commands (Ctrl K)"
+          aria-label="Find text or commands"
+          onClick={() => commands(true)}
+        >
+          <Search />
+        </button>
+        <button
+          title="Toggle full screen"
+          aria-label="Toggle full screen"
+          aria-pressed={wide}
+          onClick={() => widen(!wide)}
+        >
+          ⛶
+        </button>
         <button className="chip" onClick={() => toggle(true)} disabled={busy}>
           <FolderOpen />
           {shared} source{shared > 1 ? "s" : ""}
@@ -502,23 +684,32 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         <button
           className="chip"
           onClick={() => {
-            if (!cloud) {
-              toast.message(
-                "AI needs a configured server. Browser tools are ready.",
-              );
-              return;
-            }
-            setMode(!mode);
-            localStorage.setItem("anvyrith-mode", mode ? "local" : "ai");
+            pick(true);
           }}
           disabled={busy}
           aria-label="Switch research mode"
           aria-pressed={mode}
         >
           {mode ? <Sparkles /> : <Search />}
-          {mode ? "AI" : "On device"}
+          {mode ? (engine ? "Local AI" : "AI") : "On device"}
         </button>
       </div>
+      <Tabs docs={docs} id={paper.id} active={active} busy={busy} />
+      {palette && (
+        <Palette
+          open
+          close={() => commands(false)}
+          go={jump}
+          rows={source.passages}
+          actions={[
+            ...choices
+              .filter(([k]) => k !== "stats" || /\.csv$/i.test(paper.filename))
+              .map(([k, n]): [string, () => void] => [n, () => select(k)]),
+            ["Switch full screen", () => widen(!wide)],
+            ["Choose sources", () => toggle(true)],
+          ]}
+        />
+      )}
       <div className="mobiletabs">
         <button onClick={() => show(true)} aria-pressed={showReader}>
           Reader
@@ -602,15 +793,57 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               )
             }
             busy={busy}
-            cloud={mode}
+            cloud={mode && !engine}
           />
         </div>
+        <div
+          role="separator"
+          tabIndex={0}
+          className="divider-av"
+          aria-label="Resize reader"
+          aria-orientation="vertical"
+          aria-valuenow={split}
+          aria-valuemin={32}
+          aria-valuemax={65}
+          onKeyDown={(e) => {
+            if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+              e.preventDefault();
+              resize(
+                Math.max(
+                  32,
+                  Math.min(65, split + (e.key === "ArrowRight" ? 2 : -2)),
+                ),
+              );
+            }
+          }}
+          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              const r = e.currentTarget.parentElement!.getBoundingClientRect(),
+                left =
+                  e.currentTarget.previousElementSibling!.getBoundingClientRect()
+                    .left;
+              resize(
+                Math.round(
+                  Math.max(
+                    32,
+                    Math.min(65, (100 * (e.clientX - left)) / (r.right - left)),
+                  ),
+                ),
+              );
+            }
+          }}
+        />
         <div className="work column">
           <div className="scroll content" ref={scroll}>
             {mode && (tab === "summary" || tab === "research") && (
               <small>
-                AI shares selected excerpts with {profile.id?"OpenRouter":"Gemini"}. Avoid confidential
-                documents.
+                {engine
+                  ? "Text processing via " + engine + "."
+                  : "AI shares selected excerpts with " +
+                    (profile.id ? "OpenRouter" : "Gemini") +
+                    "."}{" "}
+                Avoid confidential documents.
               </small>
             )}
             {tab === "chat" && (
@@ -663,9 +896,33 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                 )}
                 {turns.map((e) => (
                   <div key={e.id}>
+                    {e.artifact && (
+                      <Artifact
+                        entry={{ ...e, answer: e.draft || e.answer }}
+                        save={(text) => {
+                          const next = { ...e, draft: text };
+                          setTurns((old) =>
+                            old.map((row) => (row.id === e.id ? next : row)),
+                          );
+                          void import("@/lib/store")
+                            .then(({ update }) =>
+                              update<Entry[]>("shodh-history", (old) =>
+                                (old || []).map((row) =>
+                                  row.id === e.id ? next : row,
+                                ),
+                              ),
+                            )
+                            .then(() => toast.success("Draft saved"))
+                            .catch(() => toast.error("Could not save draft"));
+                        }}
+                        regen={() => void run(e.artifact as Job, e.question)}
+                      />
+                    )}
                     <Answer
                       entry={e}
-                      ai={!!e.model?.match(/gemini|OpenRouter/)}
+                      ai={
+                        !!e.model?.match(/gemini|OpenRouter|Browser AI|Ollama/)
+                      }
                       jump={jump}
                     />
                     <div className="bar">
@@ -690,6 +947,13 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                     </div>
                   </div>
                 ))}
+                {stream && (
+                  <p className="whitespace-pre-wrap text-sm">
+                    <small>Draft · checking references</small>
+                    <br />
+                    {stream}
+                  </p>
+                )}
                 {status && (
                   <div className="bar" role="status">
                     <LoaderCircle className="animate-spin" />
@@ -739,10 +1003,20 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                 </button>
               </>
             )}
+            {tab === "quiz" && (
+              <Quiz
+                rows={study || source.passages}
+                go={jump}
+                done={book.quiz || []}
+                change={(quiz) => change({ quiz })}
+              />
+            )}
             {tab === "revision" && (
               <Revision
+                initialCards={cards}
+                key={String(cards)}
                 unit={locationLabel(source.filename, true)}
-                rows={source.passages}
+                rows={study || source.passages}
                 done={book.done}
                 setDone={(done) => change({ done })}
                 go={jump}
@@ -752,7 +1026,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             {tab === "map" && (
               <MapView
                 unit={locationLabel(source.filename, true)}
-                rows={source.passages}
+                rows={study || source.passages}
                 go={jump}
               />
             )}
@@ -1068,13 +1342,101 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               </div>
               <small>
                 {mode
-                  ? (profile.id?"Personal AI · OpenRouter · free only":"Guest AI · Gemini · shared free quota")+" · Avoid private data."
+                  ? engine ||
+                    (profile.id
+                      ? "Personal AI · OpenRouter · free only"
+                      : "Guest AI · Gemini · shared free quota") +
+                      " · Avoid private data."
                   : "On-device text search · no AI generation"}
               </small>
             </form>
           )}
         </div>
       </div>
+      <Dialog open={picker} onClose={() => pick(false)} title="Research mode">
+        <div className="grid gap-3">
+          {cloud && (
+            <button className="mode-card" onClick={() => choose("cloud")}>
+              {profile.id ? "Personal AI · OpenRouter" : "Guest AI · Gemini"} ·
+              text and vision
+            </button>
+          )}
+          <button className="mode-card" onClick={() => choose("")}>
+            On device · text search, no AI
+          </button>
+          <details>
+            <summary>Local text models</summary>
+            <p>
+              Check for an installed browser model or local Ollama at 127.0.0.1.
+              Run Ollama with cloud disabled. Account workspaces still sync
+              results.
+            </p>
+            <button
+              className="chip"
+              onClick={async () => {
+                check("Checking…");
+                const { installed, localModels } = await import("@/lib/device");
+                const [browser, models] = await Promise.all([
+                  installed().catch(() => false),
+                  localModels().catch(() => []),
+                ]);
+                const choices = [
+                  ...(browser ? ["Browser AI"] : []),
+                  ...models.map((m) => "Ollama · " + m),
+                ];
+                list(choices);
+                check(
+                  choices.length
+                    ? "Select a model"
+                    : "No accessible local models. Check your browser or Ollama settings.",
+                );
+              }}
+            >
+              Check this device
+            </button>
+            <small role="status">{checking}</small>
+            {localOptions.map((n) => (
+              <button key={n} className="mode-card" onClick={() => choose(n)}>
+                {n}
+              </button>
+            ))}
+          </details>
+        </div>
+      </Dialog>
+      <Dialog
+        open={!!consent}
+        onClose={() => pendingRequest(null)}
+        title="Share evidence for this session?"
+      >
+        <p>
+          Your question, selected excerpts, prior context, included notes and
+          any requested page image will go to{" "}
+          {profile.id
+            ? "OpenRouter and its model providers"
+            : "Google Gemini on the shared guest allowance"}
+          . Avoid sensitive material.
+        </p>
+        <div className="bar mt-5">
+          <button
+            className="chip"
+            onClick={() => {
+              pendingRequest(null);
+              setMode(false);
+            }}
+          >
+            Stay on device
+          </button>
+          <button
+            className="primary"
+            onClick={() => {
+              pendingRequest(null);
+              consent?.();
+            }}
+          >
+            Allow for this session
+          </button>
+        </div>
+      </Dialog>
       <Dialog
         open={drawer}
         onClose={() => toggle(false)}

@@ -85,11 +85,10 @@ export async function office(bytes: ArrayBuffer, slides: boolean) {
   return rows;
 }
 export async function loadPDF(bytes: ArrayBuffer) {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    "pdfjs-dist/build/pdf.worker.min.mjs",
-    import.meta.url,
-  ).toString();
+  const pdfjs = (await import(
+    /* webpackIgnore: true */ "/ocr/pdf.min.mjs" as string
+  )) as typeof import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/ocr/pdf.worker.min.mjs";
   return pdfjs.getDocument({
     data: bytes,
     isEvalSupported: false,
@@ -116,6 +115,7 @@ export async function paint(
 export async function parsePDF(
   bytes: ArrayBuffer,
   progress: (s: string) => void,
+  annotations: string[] = [],
 ) {
   const pdf = await loadPDF(bytes);
   const rows: Passage[] = [];
@@ -151,7 +151,13 @@ export async function parsePDF(
         }
         text = (await worker.recognize(canvas)).data.text.trim() || text;
       }
-      appendPage(rows, text, i);
+      appendPage(
+        rows,
+        annotations[i - 1]
+          ? text + "\nUser annotation: " + annotations[i - 1]
+          : text,
+        i,
+      );
       page.cleanup();
     }
     return { passages: rows, scans, pages: pdf.numPages };

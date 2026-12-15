@@ -1,6 +1,7 @@
-import {account,personal} from "@/lib/server-account"
-import {generate} from "@/lib/router"
-import {access} from "@/lib/routing"
+import { account, personal } from "@/lib/server-account";
+import { lines } from "@/lib/stream";
+import { generate } from "@/lib/router";
+import { access } from "@/lib/routing";
 import { ipAddress } from "@vercel/functions";
 import { jobs, prompt, ground, rank, type Job } from "@/lib/research";
 
@@ -18,7 +19,10 @@ function limit(key: string, max: number) {
   }
   return ++entry.count > max;
 }
-const key = () => process.env.ANVYRITH_GUEST_FREE?.trim()==="confirmed" ? process.env.ANVYRITH_GEMINI_API_KEY?.trim() : undefined;
+const key = () =>
+  process.env.ANVYRITH_GUEST_FREE?.trim() === "confirmed"
+    ? process.env.ANVYRITH_GEMINI_API_KEY?.trim()
+    : undefined;
 function reply(body: unknown, status = 200) {
   return Response.json(body, {
     status,
@@ -28,7 +32,7 @@ function reply(body: unknown, status = 200) {
 export function GET() {
   return reply({
     enabled: Boolean(key()),
-    model: process.env.ANVYRITH_MODEL || "gemini-3.1-flash-lite",
+    model: "gemini-3.1-flash-lite",
   });
 }
 class Upstream extends Error {
@@ -50,6 +54,7 @@ async function gemini(path: string, body: unknown, timeout: number) {
     e.status = r.status;
     throw e;
   }
+  if (path.includes("alt=sse")) return r;
   return r.json();
 }
 type Source = { text: string; doc: number };
@@ -63,14 +68,26 @@ export async function POST(req: Request) {
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return fail("Open the app to run AI.", 403);
-  let user, secret
-  try{
-    user=await account()
-    secret=user?await personal(user.id):null
-  }catch{return fail("Sign in again to continue.",401)}
-  const route=access(user?.id||null,req.headers.get("x-workspace"),Boolean(secret),Boolean(key()))
-  if(route==="blocked"||req.headers.get("x-ai-consent")!=="yes")return fail("Check your AI connection and confirm document sharing.",403)
-  if (user?limit("account:"+user.id,12):limit("all", 30) || limit("ip:" + (ipAddress(req) || "local"), 8))
+  let user, secret;
+  try {
+    user = await account();
+    secret = user ? await personal(user.id) : null;
+  } catch {
+    return fail("Sign in again to continue.", 401);
+  }
+  const route = access(
+    user?.id || null,
+    req.headers.get("x-workspace"),
+    Boolean(secret),
+    Boolean(key()),
+  );
+  if (route === "blocked" || req.headers.get("x-ai-consent") !== "yes")
+    return fail("Check your AI connection and confirm document sharing.", 403);
+  if (
+    user
+      ? limit("account:" + user.id, 12)
+      : limit("all", 30) || limit("ip:" + (ipAddress(req) || "local"), 8)
+  )
     return fail("Please wait a minute before asking again.", 429);
   if (Number(req.headers.get("content-length")) > 1800000)
     return fail("Request too large.", 413);
@@ -114,10 +131,12 @@ export async function POST(req: Request) {
   let ids = items.map((_, i) => i),
     method = "document excerpts";
   try {
-    if (route==="guest" && ["chat", "verify", "viva"].includes(job) && items.length > 1) {
-      const embedding =
-        "models/" +
-        "gemini-embedding-001";
+    if (
+      route === "guest" &&
+      ["chat", "verify", "viva"].includes(job) &&
+      items.length > 1
+    ) {
+      const embedding = "models/" + "gemini-embedding-001";
       try {
         const { embeddings } = await gemini(
           embedding.slice(7) + ":batchEmbedContents",
@@ -164,26 +183,87 @@ export async function POST(req: Request) {
     ];
     if (image)
       parts.push({ inlineData: { mimeType: "image/jpeg", data: image } });
-    let output=""
-    if(route==="personal"&&user&&secret){
-      const response=await generate(user.id,secret,job,prompt(job as Job),JSON.stringify(parts[0]),image,req.headers.get("x-model")||"");output=response.text;model="OpenRouter · "+response.model;
-    }else if(route==="guest"){
-    const result = await gemini(
-      model + ":generateContent",
-      {
-        systemInstruction: { parts: [{ text: prompt(job as Job) }] },
-        contents: [{ role: "user", parts }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 1800 },
-      },
-      36000,
-    );
-    const candidate = result.candidates?.[0];
-    output =
-      candidate?.content?.parts
-        ?.filter((p: { thought?: boolean }) => !p.thought)
-        .map((p: { text?: string }) => p.text)
-        .join("") || "";
-    if(candidate?.finishReason==="MAX_TOKENS")output=""
+    let output = "";
+    if (route === "personal" && user && secret) {
+      const response = await generate(
+        user.id,
+        secret,
+        job,
+        prompt(job as Job),
+        JSON.stringify(parts[0]),
+        image,
+        req.headers.get("x-model") || "",
+      );
+      output = response.text;
+      model = "OpenRouter · " + response.model;
+    } else if (route === "guest") {
+      const streaming = req.headers.get("accept") === "application/x-ndjson";
+      const result = await gemini(
+        model +
+          (streaming ? ":streamGenerateContent?alt=sse" : ":generateContent"),
+        {
+          systemInstruction: { parts: [{ text: prompt(job as Job) }] },
+          contents: [{ role: "user", parts }],
+          generationConfig: { temperature: 0.2, maxOutputTokens: 1800 },
+        },
+        36000,
+      );
+      if (streaming) {
+        const encoder = new TextEncoder();
+        return new Response(
+          new ReadableStream({
+            async start(controller) {
+              function send(frame: unknown) {
+                controller.enqueue(
+                  encoder.encode(JSON.stringify(frame) + "\n"),
+                );
+              }
+              try {
+                let done = false;
+                for await (const line of lines(result.body)) {
+                  if (!line.startsWith("data:")) continue;
+                  const c = JSON.parse(line.slice(5)).candidates?.[0];
+                  if (c?.finishReason) done = c.finishReason === "STOP";
+                  for (const part of c?.content?.parts || [])
+                    if (!part.thought && part.text) output += part.text;
+                  if (output.length > 18000) throw Error();
+                  send({ preview: output.replace(/\[S?\d*\]?/gi, "") });
+                }
+                const { text, refs } = ground(
+                  output,
+                  ids.map((i) => i + 1),
+                );
+                if (!done || !text || (!refs.length && job !== "viva"))
+                  send({
+                    detail:
+                      "Incomplete or missing evidence. Narrow your question and retry.",
+                  });
+                else send({ answer: text, refs, model, method });
+              } catch {
+                if (controller.desiredSize !== null)
+                  send({
+                    detail: "Stream interrupted. Try a smaller selection.",
+                  });
+              } finally {
+                if (controller.desiredSize !== null) controller.close();
+              }
+            },
+          }),
+          {
+            headers: {
+              "Content-Type": "application/x-ndjson",
+              "Cache-Control": "no-store",
+            },
+          },
+        );
+      }
+      const candidate = result.candidates?.[0];
+      output =
+        candidate?.content?.parts
+          ?.filter((p: { thought?: boolean }) => !p.thought)
+          .map((p: { text?: string }) => p.text)
+          .join("") || "";
+      if (candidate?.finishReason === "MAX_TOKENS") output = "";
     }
     const { text, refs } = ground(
       output,
@@ -201,9 +281,20 @@ export async function POST(req: Request) {
       );
     return reply({ answer: text, refs, model, method });
   } catch (error) {
-    if(error instanceof Error&&error.message==="tier")return fail("OpenRouter free account eligibility could not be verified. Choose on-device search.",403)
-    if(error instanceof Error&&error.message==="models")return fail("No verified free model fits this request. Shorten your input or use on-device search.",503)
-    if ((error instanceof Upstream && error.status === 429)||(error instanceof Error&&error.message==="quota"))
+    if (error instanceof Error && error.message === "tier")
+      return fail(
+        "OpenRouter free account eligibility could not be verified. Choose on-device search.",
+        403,
+      );
+    if (error instanceof Error && error.message === "models")
+      return fail(
+        "No verified free model fits this request. Shorten your input or use on-device search.",
+        503,
+      );
+    if (
+      (error instanceof Upstream && error.status === 429) ||
+      (error instanceof Error && error.message === "quota")
+    )
       return fail(
         "AI quota reached. Try later or use the on-device tools.",
         429,

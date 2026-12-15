@@ -12,6 +12,12 @@ import {
   ZoomOut,
 } from "lucide-react";
 import type { LocalPaper, Passage } from "@/lib/library";
+import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
+const Editor = dynamic(() => import("./editor"), {
+  ssr: false,
+  loading: () => <div className="editor-av">Loading editor…</div>,
+});
 import { Dialog } from "./ui/dialog";
 import { loadPDF, paint } from "@/lib/imports";
 import { editPDF } from "@/lib/outputs";
@@ -50,6 +56,7 @@ export function Reader({
   const [zoom, setZoom] = useState(100);
   const [ready, setReady] = useState(0);
   const [error, setError] = useState("");
+  const [editor, openEditor] = useState(false);
   const [edit, setEdit] = useState(false);
   const [merge, setMerge] = useState<File>();
   const [rotation, setRotation] = useState(0);
@@ -185,14 +192,31 @@ export function Reader({
           </button>
         </div>
         {isPDF && (
-          <button
-            title="Edit PDF"
-            aria-label="Edit PDF"
-            onClick={() => setEdit(true)}
-          >
-            <Scissors />
-            Edit
-          </button>
+          <>
+            <button
+              title="Page tools"
+              aria-label="Page tools"
+              onClick={() => setEdit(true)}
+            >
+              <Scissors />
+            </button>
+            <button
+              title="Edit PDF"
+              aria-label="Edit PDF"
+              onClick={() => openEditor(true)}
+            >
+              Edit
+            </button>
+            {editor &&
+              createPortal(
+                <Editor
+                  paper={paper}
+                  initial={page}
+                  close={() => openEditor(false)}
+                />,
+                document.body,
+              )}
+          </>
         )}
       </div>
       <div className="scroll pagewrap" id="page-reader">

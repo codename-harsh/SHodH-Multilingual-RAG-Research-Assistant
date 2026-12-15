@@ -28,7 +28,7 @@ export default function History() {
     <section className="glass panel">
       <header>
         <h1>History</h1>
-        <Link className="primary" href="/">
+        <Link className="primary" href="/chat">
           New search
         </Link>
       </header>

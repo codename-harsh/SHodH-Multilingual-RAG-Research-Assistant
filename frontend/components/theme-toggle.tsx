@@ -1,9 +1,25 @@
 "use client";
+import { useWorkspace } from "./auth-gate";
+import { request } from "@/lib/store";
 import { Sun, Moon } from "lucide-react";
 import { useEffect, useState } from "react";
 export function ThemeToggle() {
   const [dim, setDim] = useState(false);
-  useEffect(() => setDim(localStorage.getItem("shodh-theme") === "dark"), []);
+  const { profile } = useWorkspace();
+  useEffect(() => {
+    let alive = true;
+    setDim(localStorage.getItem("shodh-theme") === "dark");
+    if (profile.id)
+      request("prefs")
+        .then((r) => r.json())
+        .then((p) => {
+          if (alive && typeof p?.light === "boolean") setDim(p.light);
+        })
+        .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [profile.id]);
   useEffect(() => {
     document.documentElement.classList.toggle("day", dim);
   }, [dim]);
@@ -14,6 +30,10 @@ export function ThemeToggle() {
       aria-pressed={dim}
       onClick={() => {
         localStorage.setItem("shodh-theme", dim ? "light" : "dark");
+        if (profile.id)
+          void request("prefs", "PUT", JSON.stringify({ light: !dim })).catch(
+            () => {},
+          );
         setDim(!dim);
       }}
     >

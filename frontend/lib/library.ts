@@ -1,5 +1,11 @@
-import {createStore, get as localGet, set as localSet, del as localDel,values} from "idb-keyval"
-import {get,set,del,update,identity,request} from "./store"
+import {
+  createStore,
+  get as localGet,
+  set as localSet,
+  del as localDel,
+  values,
+} from "idb-keyval";
+import { get, set, del, update, identity, request } from "./store";
 
 export type Passage = {
   filename?: string;
@@ -23,6 +29,8 @@ export type LocalPaper = Paper & {
   pages?: number;
 };
 export type Entry = {
+  artifact?: string;
+  draft?: string;
   conversation?: string;
   id: string;
   question: string;
@@ -33,53 +41,76 @@ export type Entry = {
   model?: string;
 };
 const papers = () => createStore("shodh-papers", "pdf");
-const size=2800000
-type Metadata=Paper&{parts:number;scans?:number;pages?:number}
-const guest=()=>identity()==="guest"
-async function saveCloud(p:LocalPaper){
- const {file,passages,...meta}=p
- const bytes=new Blob([JSON.stringify(passages)])
- const archive=new Blob([new Uint32Array([bytes.size]),bytes,file])
- if(archive.size>42000000)throw Error("Document too large to sync.")
- let parts=0
- for(let i=0;i<archive.size;i+=size) await request("file:"+p.id+"-"+parts++,"PUT",archive.slice(i,i+size))
- await set("doc:"+p.id,{...meta,parts})
+const size = 2800000;
+type Metadata = Paper & { parts: number; scans?: number; pages?: number };
+const guest = () => identity() === "guest";
+async function saveCloud(p: LocalPaper) {
+  const { file, passages, ...meta } = p;
+  const bytes = new Blob([JSON.stringify(passages)]);
+  const archive = new Blob([new Uint32Array([bytes.size]), bytes, file]);
+  if (archive.size > 42000000) throw Error("Document too large to sync.");
+  let parts = 0;
+  for (let i = 0; i < archive.size; i += size)
+    await request(
+      "file:" + p.id + "-" + parts++,
+      "PUT",
+      archive.slice(i, i + size),
+    );
+  await set("doc:" + p.id, { ...meta, parts });
 }
-export async function readPaper(id:string):Promise<LocalPaper|undefined>{
- if(guest())return localGet(id,papers())
- const meta=await get<Metadata>("doc:"+id)
- if(!meta)return
- if(!Number.isInteger(meta.parts)||meta.parts>15)throw Error("Invalid cloud file")
- const chunks:Blob[]=[]
- for(let i=0;i<meta.parts;i++)chunks.push(await(await request("file:"+id+"-"+i)).blob())
- const archive=new Blob(chunks),n=new Uint32Array(await archive.slice(0,4).arrayBuffer())[0]
- return {...meta,passages:JSON.parse(await archive.slice(4,4+n).text()),file:archive.slice(4+n)}
+export async function readPaper(id: string): Promise<LocalPaper | undefined> {
+  if (guest()) return localGet(id, papers());
+  const meta = await get<Metadata>("doc:" + id);
+  if (!meta) return;
+  if (!Number.isInteger(meta.parts) || meta.parts > 15)
+    throw Error("Invalid cloud file");
+  const chunks: Blob[] = [];
+  for (let i = 0; i < meta.parts; i++)
+    chunks.push(await (await request("file:" + id + "-" + i)).blob());
+  const archive = new Blob(chunks),
+    n = new Uint32Array(await archive.slice(0, 4).arrayBuffer())[0];
+  return {
+    ...meta,
+    passages: JSON.parse(await archive.slice(4, 4 + n).text()),
+    file: archive.slice(4 + n),
+  };
 }
-export async function migrateGuest(){
- if(guest())throw Error("Sign in first")
- for(const p of await values<LocalPaper>(papers())){
- if(!await get("doc:"+p.id))await saveCloud(p)
- for(const k of ["anvyrith:"+p.id,"editor:"+p.id]){
- const v=await localGet(k)
- if(v&&!await get(k))await set(k,v)
- }
- }
- const logs=await localGet<Entry[]>("shodh-history")
- if(logs)await update<Entry[]>("shodh-history",old=>[...(old||[]),...logs.filter(x=>!old?.some(y=>x.id===y.id))].slice(0,60))
+export async function migrateGuest() {
+  if (guest()) throw Error("Sign in first");
+  for (const p of await values<LocalPaper>(papers())) {
+    if (!(await get("doc:" + p.id))) await saveCloud(p);
+    for (const k of ["anvyrith:" + p.id, "editor:" + p.id]) {
+      const v = await localGet(k);
+      if (v && !(await get(k))) await set(k, v);
+    }
+  }
+  for (const k of ["anvyrith-reading", "anvyrith-alerts"]) {
+    const v = await localGet(k);
+    if (v && !(await get(k))) await set(k, v);
+  }
+  const logs = await localGet<Entry[]>("shodh-history");
+  if (logs)
+    await update<Entry[]>("shodh-history", (old) =>
+      [
+        ...(old || []),
+        ...logs.filter((x) => !old?.some((y) => x.id === y.id)),
+      ].slice(0, 60),
+    );
 }
 export const localDocs = async () =>
   (
     await Promise.all(
-      (guest()?await values<LocalPaper>(papers()):await (await request("list")).json() as Metadata[]).map(
-        async ({ id, filename, status, n_chunks, uploaded_at }) => ({
-          project: (await get<{ project: string }>("anvyrith:" + id))?.project,
-          id,
-          filename,
-          status,
-          n_chunks,
-          uploaded_at,
-        }),
-      ),
+      (guest()
+        ? await values<LocalPaper>(papers())
+        : ((await (await request("list")).json()) as Metadata[])
+      ).map(async ({ id, filename, status, n_chunks, uploaded_at }) => ({
+        project: (await get<{ project: string }>("anvyrith:" + id))?.project,
+        id,
+        filename,
+        status,
+        n_chunks,
+        uploaded_at,
+      })),
     )
   ).sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
 export const localLogs = async () =>
@@ -89,13 +120,14 @@ export const logEntry = (entry: Entry) =>
     [entry, ...(old ?? [])].slice(0, 60),
   );
 export async function removePaper(id: string) {
-  if(guest())await localDel(id,papers())
- else{
- const meta=await get<Metadata>("doc:"+id)
- for(let i=0;i<Math.min(meta?.parts||0,15);i++)await request("file:"+id+"-"+i,"DELETE")
- await del("doc:"+id)
- }
- await del("editor:"+id)
+  if (guest()) await localDel(id, papers());
+  else {
+    const meta = await get<Metadata>("doc:" + id);
+    for (let i = 0; i < Math.min(meta?.parts || 0, 15); i++)
+      await request("file:" + id + "-" + i, "DELETE");
+    await del("doc:" + id);
+  }
+  await del("editor:" + id);
   await del("anvyrith:" + id);
   await update<Entry[]>("shodh-history", (old) =>
     (old ?? []).filter(
@@ -105,7 +137,11 @@ export async function removePaper(id: string) {
   );
 }
 
-export async function indexPDF(file: File, progress: (s: string) => void) {
+export async function indexPDF(
+  file: File,
+  progress: (s: string) => void,
+  annotations: string[] = [],
+) {
   if (!file.size || file.size > 25 * 1024 * 1024)
     throw Error("Choose a non-empty file up to 25 MB.");
   const bytes = await file.arrayBuffer();
@@ -118,7 +154,7 @@ export async function indexPDF(file: File, progress: (s: string) => void) {
   const ext = file.name.split(".").pop()?.toLowerCase();
   let data: { passages: Passage[]; scans?: number; pages?: number };
   if (ext === "pdf" && (await file.slice(0, 5).text()) === "%PDF-")
-    data = await parsePDF(bytes, progress);
+    data = await parsePDF(bytes, progress, annotations);
   else if (ext === "docx" || ext === "pptx")
     data = { passages: await office(bytes, ext === "pptx") };
   else if (ext === "txt" || ext === "csv")
@@ -126,15 +162,16 @@ export async function indexPDF(file: File, progress: (s: string) => void) {
   else throw Error("Choose a PDF, DOCX, PPTX, TXT or CSV document.");
   if (!data.passages.length)
     throw Error("No readable text found. Try a clearer scan.");
-  const record={
-      ...data,
-      id,
-      filename: file.name,
-      file,
-      n_chunks: data.passages.length,
-      uploaded_at: new Date().toISOString(),
-      status: "complete",
-    };
- if(guest())await localSet(id,record,papers());else await saveCloud(record)
+  const record = {
+    ...data,
+    id,
+    filename: file.name,
+    file,
+    n_chunks: data.passages.length,
+    uploaded_at: new Date().toISOString(),
+    status: "complete",
+  };
+  if (guest()) await localSet(id, record, papers());
+  else await saveCloud(record);
   return id;
 }

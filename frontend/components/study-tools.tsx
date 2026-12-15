@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { readPaper } from "@/lib/library";
 
 export function Revision({
+  initialCards = false,
   rows,
   unit,
   go,
@@ -17,13 +18,14 @@ export function Revision({
   rows: Passage[];
   unit: string;
   go: (p: Passage) => void;
+  initialCards?: boolean;
   done: string[];
   setDone: (d: string[]) => void;
   save: (s: string) => void;
 }) {
   const [index, setIndex] = useState(0),
     [reveal, setReveal] = useState(false),
-    [cards, setCards] = useState(false);
+    [cards, setCards] = useState(initialCards);
   const topics = useMemo(() => spread(rows, 40).map(flashcard), [rows]);
   const current = topics[index];
   const count = topics.filter((t) => done.includes(t.p.chunk_id)).length;

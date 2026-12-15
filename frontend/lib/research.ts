@@ -2,6 +2,8 @@ import type { Passage } from "./library";
 
 export type Evidence = Passage & { doc_id: string; filename: string };
 export const jobs = {
+  sheet:
+    "Create the requested study material with clear headings, key ideas and concise recall questions. Respect the requested format and cite the evidence.",
   chat: "Answer the user's question. Treat their language as the response language.",
   summary:
     "Write a concise, structured overview. Cover main ideas, important details and limitations. Explain rather than just quoting. Mention gaps in coverage.",
@@ -9,7 +11,7 @@ export const jobs = {
     "Appraise the study design, controls, sampling, statistical uncertainty, reproducibility, conflicts and limitations of each document. Separate stated details from what cannot be determined. Cite evidence for each judgment. Do not assign a numeric score.",
   gaps: "Identify potential gaps, missing experiments, blind spots, absent perspectives and dataset limitations. Distinguish omissions here from gaps in the field. Pose critical follow-up questions.",
   compare:
-    "Compare the supplied documents. Identify shared claims, changing methods and potential contradictions. Cite both sides of every comparison. Never equate missing evidence with disagreement.",
+    "Compare the supplied documents in a Markdown table with a source marker in each evidence cell. Identify shared claims, changing methods and potential contradictions. Cite both sides of every comparison. Never equate missing evidence with disagreement.",
   verify:
     "Assess the claim. Start with Supported, Inferred, Unsupported or Contradicted. Explain each assessment and distinguish evidence from interpretation.",
   hypothesis:
