@@ -83,7 +83,18 @@ export function Answer({
               const links = citations.flatMap((c, i) =>
                 c.web && publicLink(c.web.url)
                   ? ["[S" + (i + 1) + "] " + c.web.url]
-                  : [],
+                  : !c.web && c.filename
+                    ? [
+                        "[S" +
+                          (i + 1) +
+                          "] " +
+                          c.filename +
+                          " · " +
+                          locationLabel(c.filename) +
+                          " " +
+                          c.page,
+                      ]
+                    : [],
               );
               await navigator.clipboard.writeText(
                 [entry.answer, ...links].join("\n"),
@@ -241,6 +252,21 @@ export function Desk() {
     if (loading) return;
     const params = new URLSearchParams(location.search);
     const id = params.get("doc");
+    if (
+      id &&
+      !ai &&
+      params.get("sample") === "1" &&
+      docs.some((d) => d.id === id && d.status === "complete")
+    ) {
+      try {
+        const key = "sample-draft:" + id;
+        const saved = sessionStorage.getItem(key);
+        if (saved) setQ(saved.slice(0, 400));
+        sessionStorage.removeItem(key);
+      } catch {
+        /* Storage is optional. */
+      }
+    }
     const log = params.get("entry");
     if (id && docs.some((d) => d.id === id && d.status === "complete"))
       setDoc(id);
@@ -675,6 +701,13 @@ export function Desk() {
           ))}
         </div>
       )}
+      {!active &&
+        !loading &&
+        !busy &&
+        !doc &&
+        !uploading &&
+        !ai &&
+        available.length > 0 && <ContinueReading docs={available} />}
       <Dialog
         open={picker}
         onClose={() => setPicker(false)}
@@ -709,5 +742,79 @@ export function Desk() {
         )}
       </Dialog>
     </section>
+  );
+}
+
+function ContinueReading({
+  docs,
+}: {
+  docs: { filename: string; id: string }[];
+}) {
+  const [rows, setRows] = useState<Entry[]>([]);
+  const [query, filter] = useState("");
+  useEffect(() => {
+    let live = true;
+    localLogs()
+      .then((entries) => {
+        if (live) setRows(entries);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const text = query.trim().toLowerCase();
+  const recents = docs
+    .map((doc) => {
+      const entry = rows.find(
+        (row) =>
+          row.doc_id === doc.id &&
+          (!text ||
+            doc.filename.toLowerCase().includes(text) ||
+            row.question.toLowerCase().includes(text)),
+      );
+      return { doc, entry };
+    })
+    .filter(
+      ({ doc, entry }) => entry || doc.filename.toLowerCase().includes(text),
+    )
+    .sort((a, b) =>
+      (b.entry?.created_at || "").localeCompare(a.entry?.created_at || ""),
+    );
+  return (
+    <div className="resume-list">
+      <div>
+        <h2>Pick up where you left off</h2>
+        <label>
+          <Search size={15} />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => filter(e.target.value)}
+            placeholder="Find a file or question"
+            aria-label="Find a file or question"
+          />
+        </label>
+      </div>
+      {recents.slice(0, text ? 12 : 3).map(({ doc, entry }) => (
+        <a
+          key={doc.id}
+          href={
+            "/chat?" +
+            (entry
+              ? "entry=" + encodeURIComponent(entry.id)
+              : "doc=" + encodeURIComponent(doc.id))
+          }
+        >
+          <FileText size={19} />
+          <span>
+            <b>{doc.filename}</b>
+            <small dir="auto">{entry?.question || "Open document"}</small>
+          </span>
+          <ArrowUpRight size={18} />
+        </a>
+      ))}
+      {!recents.length && <p>No matching file or question.</p>}
+    </div>
   );
 }

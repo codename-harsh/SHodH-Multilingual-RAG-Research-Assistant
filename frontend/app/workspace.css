@@ -1128,3 +1128,205 @@
     gap: 3px;
   }
 }
+
+.workspace {
+  --lav: #6dfba6;
+}
+.scene[data-motion="on"] main {
+  animation: open-view 0.62s var(--spring) backwards;
+}
+@keyframes open-view {
+  from {
+    opacity: 0.15;
+    transform: translateY(12px);
+  }
+}
+.resume-list {
+  max-width: 960px;
+  margin: 42px auto 0;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.resume-list > div,
+.resume-list label,
+.resume-list > a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.resume-list > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+.resume-list h2 {
+  font-size: clamp(21px, 2vw, 33px);
+  letter-spacing: -0.045em;
+}
+.resume-list label {
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  border-radius: 32px;
+  color: var(--muted);
+}
+.resume-list input {
+  background: transparent;
+  color: var(--fg);
+  font-size: 14px;
+}
+.resume-list > a {
+  border-bottom: 1px solid var(--line);
+  padding: 16px 6px;
+  color: var(--lav);
+  transition: 0.28s;
+}
+.resume-list > a:hover {
+  padding-inline: 14px;
+  background: var(--wash);
+}
+.resume-list > a span {
+  min-width: 0;
+  flex: 1;
+}
+.resume-list b,
+.resume-list small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.resume-list b {
+  color: var(--fg);
+  font-weight: 530;
+  font-size: 15px;
+}
+.resume-list small {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene[data-motion="on"] main {
+    animation: none;
+  }
+}
+
+.workspace .studio .reading-progress {
+  height: 2px;
+  background: var(--line);
+  flex: none;
+  margin: 0 15px;
+}
+.reading-progress i {
+  display: block;
+  height: 100%;
+  background: var(--lav);
+  transition: width 0.48s var(--spring);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--lav) 54%, transparent);
+}
+.workspace .studio .quote-match {
+  background: linear-gradient(#9bffb7, #9bffb7) left/100% 100% no-repeat;
+  color: #092516;
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.workspace[data-motion="on"] .quote-match {
+  animation: source-ink 0.58s var(--spring);
+}
+@keyframes source-ink {
+  from {
+    background-size: 0% 100%;
+  }
+}
+.workspace .studio .paper {
+  border-radius: 11px;
+  background: #f6f8f1;
+  color: #182d25;
+  box-shadow: 0 15px 45px #01140824;
+}
+.workspace .paper .folio {
+  color: #41644e;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 11px;
+  border-bottom-color: #d8e3d8;
+}
+.workspace .studio.glass {
+  border-radius: 18px;
+}
+.workspace .studio h1 em {
+  font: italic 1.16em/1 var(--serif);
+  letter-spacing: -0.02em;
+}
+.workspace .studio .work {
+  background:
+    radial-gradient(ellipse 96% 53% at 100% 0%, var(--wash), transparent),
+    var(--base);
+}
+.workspace .studio .askbox,
+.workspace .desk .composer {
+  border-radius: 18px;
+  background:
+    linear-gradient(122deg, var(--wash), transparent 62%), var(--layer);
+}
+.workspace .studio .askbox .send,
+.workspace .composer .send {
+  background: var(--lav);
+  color: var(--base);
+  border-radius: 50%;
+}
+.workspace .studio .askbox:focus-within {
+  box-shadow:
+    0 0 0 3px var(--wash),
+    0 0 33px var(--wash);
+}
+.workspace .studio .answer .cite {
+  font-weight: 540;
+  border: 1px solid color-mix(in srgb, var(--lav) 25%, transparent);
+  border-radius: 18px;
+  padding: 2px 9px;
+  white-space: normal;
+  margin: 1px;
+}
+.workspace .studio .answer .cite:hover {
+  background: var(--lav);
+  color: var(--base);
+}
+.resume-list {
+  max-width: none;
+  margin-top: 26px;
+}
+.resume-list label input {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+.workspace .desk:not(.reading):has(.resume-list) .workspace-title {
+  min-height: clamp(170px, 24svh, 300px);
+  margin-bottom: 24px;
+}
+.workspace .desk:has(.resume-list) .workspace-title h1 {
+  font-size: clamp(58px, 6.8vw, 108px);
+}
+.workspace .desk:has(.resume-list) .workspace-art {
+  max-height: 105%;
+}
+@media (max-width: 680px) {
+  .workspace .desk:not(.reading):has(.resume-list) .workspace-title {
+    min-height: 165px;
+  }
+  .resume-list label {
+    width: 100%;
+  }
+  .resume-list label input {
+    flex: 1;
+    min-width: 0;
+  }
+  .workspace .studio.glass {
+    border-radius: 12px;
+  }
+}

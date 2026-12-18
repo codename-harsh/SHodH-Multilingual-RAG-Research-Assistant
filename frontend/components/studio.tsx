@@ -161,7 +161,8 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     [compact, collapse] = useState(false),
     [showReader, show] = useState(false);
   const [page, setPage] = useState(1),
-    [focus, focusOn] = useState("");
+    [focus, focusOn] = useState(""),
+    [quote, focusQuote] = useState("");
   const [book, update] = useState<Book>(empty),
     [saved, setSaved] = useState(""),
     [drawer, toggle] = useState(false);
@@ -251,14 +252,41 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         latestBook.current = b || empty;
         update(latestBook.current);
         setSource(p);
-        setPage(p.passages[0].page);
+        let lastPage = p.passages[0].page;
+        try {
+          const saved = Number(
+            localStorage.getItem(
+              "av-position:" + (profile.id || "guest") + ":" + paper.id,
+            ),
+          );
+          if (
+            Number.isInteger(saved) &&
+            saved > 0 &&
+            saved <= (p.pages || p.passages.at(-1)?.page || 1)
+          )
+            lastPage = saved;
+        } catch {
+          /* Browser storage is optional. */
+        }
+        setPage(lastPage);
       })
       .catch((e) => setError(e.message));
     return () => {
       stop = true;
       window.speechSynthesis?.cancel();
     };
-  }, [paper.id]);
+  }, [paper.id, profile.id]);
+  useEffect(() => {
+    if (!source || otherSource || source.id !== paper.id) return;
+    try {
+      localStorage.setItem(
+        "av-position:" + (profile.id || "guest") + ":" + paper.id,
+        String(page),
+      );
+    } catch {
+      /* Keep reading if browser storage is blocked. */
+    }
+  }, [source, otherSource, profile.id, paper.id, page]);
   useEffect(() => {
     if (initial.length) {
       setTurns(initial);
@@ -282,8 +310,9 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   function go(n: number) {
     setPage(n);
     focusOn("");
+    focusQuote("");
   }
-  async function jump(c: Passage) {
+  async function jump(c: Passage, excerpt = "") {
     const target = c.doc_id || paper.id;
     const p = target === paper.id ? source : await readPaper(target);
     if (!p) {
@@ -293,6 +322,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     openOther(target === paper.id ? undefined : p);
     setPage(c.page);
     focusOn(c.chunk_id);
+    focusQuote(excerpt);
     show(true);
   }
   function add(s: string) {
@@ -1020,6 +1050,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             page={page}
             go={go}
             focus={focus}
+            quote={quote}
             clips={otherSource ? [] : book.clips}
             add={(c) => {
               if (otherSource) {
@@ -1263,7 +1294,21 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                       ai={
                         !!e.model?.match(/gemini|OpenRouter|Browser AI|Ollama/)
                       }
-                      jump={jump}
+                      jump={(c) => {
+                        const i = e.citations?.indexOf(c) ?? -1;
+                        const part =
+                          i < 0
+                            ? ""
+                            : e.answer
+                                .split("[S" + (i + 1) + "]")[0]
+                                .split(/\[S\d+\]/)
+                                .at(-1)
+                                ?.trim() || "";
+                        void jump(
+                          c,
+                          part && c.text_snippet.includes(part) ? part : "",
+                        );
+                      }}
                     />
                     <div className="bar">
                       <button onClick={() => add(formatEntry(e))}>

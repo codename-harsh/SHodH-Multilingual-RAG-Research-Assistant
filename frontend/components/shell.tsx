@@ -71,7 +71,7 @@ function Content({ children }: { children: React.ReactNode }) {
       <header className="mast">
         <Link href="/" className="logo">
           <Mark />
-          <span className={path === "/" ? "sr-only" : ""}>ANVYRITH</span>
+          <span>ANVYRITH</span>
         </Link>
         {path === "/" ? (
           <nav aria-label="Research">
@@ -187,7 +187,7 @@ function Content({ children }: { children: React.ReactNode }) {
           <button onClick={() => void refresh()}>Retry</button>
         </div>
       )}
-      <main>{children}</main>
+      <main key={path}>{children}</main>
       <footer>
         <span>
           RESEARCH <i /> STUDIO

@@ -36,6 +36,7 @@ export function Reader({
   page,
   go,
   focus,
+  quote,
   clips,
   add,
   analyze,
@@ -46,6 +47,7 @@ export function Reader({
   page: number;
   go: (p: number) => void;
   focus: string;
+  quote: string;
   clips: Clip[];
   add: (c: Clip) => void;
   analyze: (image: string, p: Passage) => void;
@@ -77,10 +79,11 @@ export function Reader({
     const box = document.getElementById("page-reader");
     if (box) box.scrollTop = 0;
     if (focus && view === "text")
-      document
-        .getElementById("passage-" + focus)
-        ?.scrollIntoView({ block: "nearest" });
-  }, [page, focus, view]);
+      (
+        box?.querySelector(".quote-match") ||
+        document.getElementById("passage-" + focus)
+      )?.scrollIntoView({ block: "nearest" });
+  }, [page, focus, view, quote]);
   useEffect(() => {
     if (focus) setView(focus.startsWith("image-") ? "pdf" : "text");
   }, [focus]);
@@ -219,6 +222,16 @@ export function Reader({
           </>
         )}
       </div>
+      <div
+        className="reading-progress"
+        role="progressbar"
+        aria-label="Reading position"
+        aria-valuenow={page}
+        aria-valuemin={1}
+        aria-valuemax={count}
+      >
+        <i style={{ width: (100 * page) / count + "%" }} />
+      </div>
       <div className="scroll pagewrap" id="page-reader">
         {view === "text" ? (
           <article
@@ -239,27 +252,52 @@ export function Reader({
               const marks = clips
                 .filter((c) => c.chunk === p.chunk_id)
                 .sort((a, b) => a.start - b.start);
+              const start =
+                p.chunk_id === focus && quote
+                  ? p.text_snippet.indexOf(quote)
+                  : -1;
+              // Paint the transient citation independently of saved annotations.
+              function excerpt(text: string, offset: number) {
+                if (start < 0) return text;
+                const left = Math.max(0, start - offset),
+                  right = Math.min(text.length, start + quote.length - offset);
+                if (left >= right) return text;
+                return (
+                  <>
+                    {text.slice(0, left)}
+                    <span className="quote-match">
+                      {text.slice(left, right)}
+                    </span>
+                    {text.slice(right)}
+                  </>
+                );
+              }
               let pos = 0;
               return (
                 <p
                   data-chunk={p.chunk_id}
                   key={p.chunk_id}
                   id={"passage-" + p.chunk_id}
-                  className={p.chunk_id === focus ? "lit" : ""}
+                  className={p.chunk_id === focus && start < 0 ? "lit" : ""}
                   dir="auto"
                 >
                   {marks.map((c) => {
                     if (c.start < pos) return null;
-                    const prefix = p.text_snippet.slice(pos, c.start);
+                    const prefix = excerpt(
+                      p.text_snippet.slice(pos, c.start),
+                      pos,
+                    );
                     pos = c.start + c.quote.length;
                     return (
                       <span key={c.id}>
                         {prefix}
-                        <mark title={c.comment}>{c.quote}</mark>
+                        <mark title={c.comment}>
+                          {excerpt(c.quote, c.start)}
+                        </mark>
                       </span>
                     );
                   })}
-                  {p.text_snippet.slice(pos)}
+                  {excerpt(p.text_snippet.slice(pos), pos)}
                 </p>
               );
             })}
