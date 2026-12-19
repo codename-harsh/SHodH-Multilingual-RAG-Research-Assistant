@@ -8,6 +8,7 @@ import "./aurora.css";
 import "./research.css";
 import "./motion.css";
 import "./workspace.css";
+import "./collection.css";
 import type { Metadata } from "next";
 import { AuthGate } from "@/components/auth-gate";
 import { Shell } from "@/components/shell";

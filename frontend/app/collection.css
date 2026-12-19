@@ -1,0 +1,707 @@
+/* Workspace identity and compact, motion-aware controls */
+.workspace {
+  --measure: min(86%, 1320px);
+  --glass: color-mix(in srgb, var(--layer) 82%, transparent);
+  --glow: color-mix(in srgb, var(--lav) 19%, transparent);
+  --base: #030906;
+  --layer: #0c1812;
+  --muted: #afc1b7;
+}
+.workspace .landscape {
+  background:
+    radial-gradient(ellipse 52% 60% at 81% 20%, #07563638, transparent),
+    radial-gradient(ellipse 67% 51% at 0% 40%, #0a493526, transparent),
+    var(--base);
+}
+.day .workspace .landscape {
+  background:
+    radial-gradient(ellipse at 77% 20%, #cdf4df, transparent 55%), var(--base);
+}
+.workspace .mast {
+  justify-content: space-between;
+  gap: 1vw;
+}
+.workspace .mast .workspace-nav {
+  padding: 5px;
+  border-radius: 60px;
+  margin: 0;
+  gap: 4px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+}
+.workspace .mast .workspace-nav a,
+.workspace .mast button.chip {
+  font-size: 13px;
+  letter-spacing: 0;
+  font-weight: 490;
+  text-transform: none;
+}
+.workspace .mast .workspace-nav a {
+  border-radius: 50px;
+  padding: 0 clamp(14px, 1.65vw, 30px);
+  min-height: 36px;
+  color: var(--muted);
+  transition:
+    color 0.26s,
+    background 0.36s;
+}
+.workspace .mast .workspace-nav a::after {
+  display: none;
+}
+.workspace .mast .workspace-nav a[aria-current="page"] {
+  background: var(--lav);
+  color: var(--base);
+  box-shadow: 0 2px 16px var(--glow);
+}
+.workspace .mast .workspace-nav a:not([aria-current="page"]):hover {
+  background: var(--wash);
+  color: var(--fg);
+}
+.workspace .mast .motion-av,
+.workspace .mast .icon {
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  height: 36px;
+  min-height: 36px;
+  background: var(--glass);
+}
+.workspace .mast .motion-av {
+  margin-left: 8px;
+}
+.workspace .workspace-index,
+.workspace .desk:not(.reading) {
+  padding-top: clamp(26px, 3.7svh, 68px);
+}
+.workspace .workspace-title,
+.workspace .desk:not(.reading):has(.resume-list) .workspace-title {
+  min-height: clamp(238px, 34svh, 445px);
+  margin-bottom: clamp(30px, 5svh, 80px);
+}
+.workspace .workspace-title > div {
+  max-width: 57%;
+  position: relative;
+}
+.workspace .workspace-title h1,
+.workspace .desk:has(.resume-list) .workspace-title h1 {
+  font-size: clamp(78px, 9.6vw, 166px);
+  font-weight: 510;
+  letter-spacing: -0.045em;
+  margin: 14px 0 20px -0.048em;
+  color: var(--fg);
+  text-shadow: 0 0 38px var(--base);
+}
+.workspace .workspace-title h1 i {
+  width: 0.113em;
+  height: 0.113em;
+  transform: none;
+  background: var(--lav);
+  margin-left: 0.061em;
+  box-shadow: 0 0 30px var(--glow);
+  border-radius: 50%;
+}
+.workspace .section-index {
+  color: var(--lav);
+  letter-spacing: 0.21em;
+  font-size: clamp(10px, 0.76vw, 14px);
+  font-weight: 570;
+  gap: 13px;
+}
+.workspace .section-index span {
+  display: inline-flex;
+  align-items: center;
+  gap: 13px;
+}
+.workspace .section-index span:after {
+  content: "";
+  width: 44px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--lav), var(--line));
+}
+.workspace .workspace-title p {
+  color: var(--muted);
+  font-size: clamp(16px, 1.3vw, 23px);
+  max-width: 29em;
+  letter-spacing: -0.02em;
+  text-shadow: 0 1px 9px var(--base);
+}
+.workspace-title p em {
+  font: italic 1.26em/1 var(--serif);
+  color: var(--fg);
+}
+.sculpture {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: 100vw;
+  max-width: none;
+  left: 50%;
+  top: -27%;
+  height: 161%;
+  transform: translateX(-50%);
+  mask-image: linear-gradient(transparent, black 14%, black 79%, transparent);
+}
+.day .sculpture {
+  filter: invert(1) hue-rotate(190deg);
+  mix-blend-mode: multiply;
+}
+.workspace[data-motion="on"] .sculpture {
+  animation: sky-open 1.25s var(--spring) both;
+}
+@keyframes sky-open {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    filter: blur(7px);
+  }
+}
+.workspace .workspace-index .index-controls,
+.workspace .desk:not(.reading) .composer {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--lav) 21%, var(--line));
+  border-radius: 24px;
+  background:
+    linear-gradient(125deg, var(--wash), transparent 60%), var(--glass);
+  box-shadow:
+    0 25px 90px #0011081a,
+    inset 0 1px 0 #afffd514;
+  backdrop-filter: blur(22px);
+}
+.workspace .workspace-index .index-controls {
+  padding: 12px 13px 12px 18px;
+  border-radius: 80px;
+}
+.workspace .workspace-index .index-controls:focus-within,
+.workspace .desk:not(.reading) .composer:focus-within {
+  border-color: var(--lav);
+  box-shadow:
+    0 0 0 4px var(--wash),
+    0 10px 60px var(--wash);
+}
+.workspace .index-controls select,
+.workspace .index-controls .primary,
+.workspace .composer .chip,
+.workspace .composer .library-btn,
+.workspace .refresh-index {
+  border-radius: 40px;
+}
+.workspace .index-controls .primary:enabled,
+.workspace .index-controls a.primary {
+  background: var(--lav);
+  color: var(--base);
+}
+.workspace .index-controls .primary:hover {
+  box-shadow: 0 0 26px var(--glow);
+}
+.workspace .index-filter svg,
+.workspace .composer .chip svg {
+  color: var(--lav);
+}
+.workspace .desk .suggest,
+.starting-points,
+.follow-prompts,
+.collection-bar,
+.collection-bar button,
+.starting-points button,
+.follow-prompts button,
+.trace-count {
+  display: flex;
+  align-items: center;
+}
+.starting-points,
+.follow-prompts {
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.starting-points {
+  margin: 20px 0;
+}
+.workspace :is(.starting-points, .follow-prompts) button,
+.collection-bar button,
+.collection-bar select {
+  border: 1px solid var(--line);
+  background: var(--glass);
+  padding: 0 15px;
+  min-height: 37px;
+  gap: 8px;
+  border-radius: 50px;
+  line-height: 1.3;
+  font-size: 13px;
+  font-weight: 470;
+  color: var(--fg);
+  transition: 0.28s;
+}
+.starting-points svg,
+.follow-prompts svg,
+.trace-count {
+  color: var(--lav);
+}
+.workspace :is(.starting-points, .follow-prompts) button:enabled:hover,
+.collection-bar button:hover,
+.collection-bar button[aria-pressed="true"] {
+  background: var(--glow);
+  color: var(--lav);
+  border-color: var(--lav);
+  transform: translateY(-2px);
+}
+.workspace .format-line {
+  margin-top: 17px;
+}
+.workspace .desk .suggest {
+  margin-top: 20px;
+  gap: 22px;
+}
+.workspace .desk .suggest button {
+  font-weight: 500;
+}
+.workspace[data-motion="on"]
+  :is(
+    .starting-points button,
+    .topic-samples button,
+    .book-shelf .row,
+    .time-entry,
+    .follow-prompts button,
+    .resume-list a
+  ) {
+  animation: av-show 0.62s var(--spring) backwards;
+  animation-delay: calc(var(--order, 0) * 55ms);
+}
+.workspace
+  :is(.starting-points, .topic-samples, .follow-prompts)
+  button:nth-of-type(2) {
+  --order: 1;
+}
+.workspace
+  :is(.starting-points, .topic-samples, .follow-prompts)
+  button:nth-of-type(3) {
+  --order: 2;
+}
+.workspace .index-empty {
+  padding: clamp(24px, 3vw, 45px);
+  margin-top: 32px;
+  gap: 22px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 10% 0%, var(--wash), transparent 73%),
+    var(--glass);
+}
+.workspace .index-empty > svg {
+  width: 50px;
+  height: 50px;
+  padding: 12px;
+  border-radius: 17px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+}
+.workspace .index-empty strong {
+  font-size: clamp(23px, 2.15vw, 40px);
+  font-weight: 450;
+  line-height: 1.2;
+  letter-spacing: -0.044em;
+  margin-bottom: 8px;
+}
+.index-empty em {
+  font: italic 1.13em/1 var(--serif);
+  color: var(--lav);
+}
+.workspace .index-empty a,
+.index-empty button {
+  color: var(--lav);
+  white-space: nowrap;
+}
+.collection-bar {
+  gap: 9px;
+  margin: 24px 0 17px;
+}
+.collection-bar strong {
+  margin-right: auto;
+  font-size: 15px;
+  font-weight: 490;
+  color: var(--muted);
+}
+.collection-bar button {
+  padding: 0 11px;
+  justify-content: center;
+}
+.collection-bar select {
+  padding-inline: 12px 6px;
+  cursor: pointer;
+}
+.book-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 274px), 1fr));
+  gap: 17px;
+}
+.workspace .book-shelf .row {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 0;
+  background: linear-gradient(145deg, var(--wash), transparent), var(--glass);
+  transition:
+    translate 0.42s var(--spring),
+    border-color 0.3s;
+}
+.workspace .book-shelf .row:hover {
+  translate: 0 -4px;
+  box-shadow: 0 16px 50px #0001;
+  border-color: var(--lav);
+}
+.workspace .book-shelf .doc {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  padding: 20px 22px 23px;
+  min-width: 0;
+}
+.workspace .book-shelf .doc > span:nth-child(2) {
+  width: 100%;
+}
+.workspace .book-shelf .doc > svg {
+  position: absolute;
+  right: 22px;
+  top: 28px;
+}
+.workspace .book-shelf .index-symbol {
+  width: 50px;
+  height: 62px;
+  border: 1px solid var(--glow);
+  border-radius: 4px 9px 9px 4px;
+  background: linear-gradient(135deg, var(--glow), var(--wash));
+  box-shadow:
+    4px -3px 0 var(--line),
+    8px -6px 0 var(--wash);
+  transition: transform 0.45s var(--spring);
+  transform: rotate(-5deg);
+  margin: 6px 0 0 3px;
+}
+.workspace .book-shelf .row:hover .index-symbol {
+  transform: rotate(5deg) translateY(-3px);
+}
+.workspace .book-shelf .doc b {
+  font-size: 18px;
+  margin-bottom: 6px;
+  letter-spacing: -0.025em;
+}
+.workspace .book-shelf .doc small {
+  display: block;
+  padding-right: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workspace .book-shelf .remove-file {
+  position: absolute;
+  bottom: 12px;
+  right: 8px;
+  width: 34px;
+  height: 38px;
+}
+.time-entry h2,
+.topic-samples small {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  margin: 28px 0 11px;
+}
+.workspace .time-entry .row,
+.workspace .discover .row {
+  background: var(--glass);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+  padding: 20px;
+}
+.workspace .time-entry .row:hover,
+.workspace .discover .row:hover {
+  background: var(--wash);
+  border-color: var(--glow);
+  box-shadow: none;
+}
+.workspace .time-entry small {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.trace-count {
+  gap: 5px;
+  font-size: 12px;
+}
+.workspace .topic-samples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+.workspace .topic-samples small {
+  grid-column: 1/-1;
+}
+.workspace .topic-samples button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--glass);
+  padding: 22px;
+  gap: 14px;
+  min-height: 100px;
+  text-align: left;
+  transition:
+    translate 0.32s var(--spring),
+    border-color 0.3s;
+}
+.workspace .topic-samples button:before {
+  content: "";
+  z-index: -1;
+  position: absolute;
+  inset: -25%;
+  background: repeating-radial-gradient(
+    ellipse at 99% 155%,
+    transparent 0 10px,
+    var(--glow) 11px,
+    transparent 12px 16px
+  );
+  opacity: 0.36;
+  mask-image: linear-gradient(90deg, transparent 30%, black);
+  transition: transform 0.8s var(--spring);
+}
+.workspace .topic-samples button:hover {
+  translate: 0 -4px;
+  border-color: var(--lav);
+}
+.workspace .topic-samples button:hover:before {
+  transform: rotate(-15deg) scale(1.16);
+}
+.workspace .topic-samples svg:first-child {
+  width: 22px;
+  height: 22px;
+}
+.workspace .topic-samples svg:last-child {
+  margin-left: auto;
+  width: 16px;
+}
+.workspace .reading-switch {
+  margin-block: 24px 18px;
+}
+.workspace .reading-switch button {
+  text-transform: none;
+  font-weight: 480;
+  letter-spacing: 0;
+}
+.workspace .studio .follow-prompts {
+  margin: 12px 0;
+  gap: 6px;
+}
+.workspace .studio .follow-prompts button {
+  font-size: 12px;
+  padding: 0 10px;
+  min-height: 34px;
+}
+.workspace .studio .reader .bottom small {
+  flex: 1;
+  min-width: 0;
+}
+.workspace .studio .reader .bottom button {
+  white-space: nowrap;
+}
+.workspace .studio .ask-selection {
+  color: var(--lav);
+  background: var(--wash);
+}
+.workspace .studio .askbox .context-pill {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+  max-width: 100%;
+  color: var(--lav);
+  background: var(--wash);
+}
+.context-pill span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1000px) {
+  .workspace .mast .workspace-nav a {
+    padding-inline: 12px;
+  }
+  .workspace .mast .logo {
+    font-size: 12px;
+  }
+  .workspace .topic-samples button {
+    padding: 16px;
+    gap: 8px;
+  }
+  .workspace .workspace-title p {
+    max-width: 24em;
+  }
+}
+@media (max-width: 850px) {
+  .workspace {
+    --measure: 90%;
+  }
+  .workspace .mast .workspace-nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    margin: 6px 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+    gap: 0;
+    padding: 3px;
+  }
+  .workspace .mast .workspace-nav a {
+    justify-content: center;
+    font-size: 12px;
+    padding: 0 3px;
+    min-height: 35px;
+  }
+  .workspace .topic-samples {
+    grid-template-columns: 1fr;
+  }
+  .workspace .topic-samples button {
+    min-height: 64px;
+  }
+  .workspace .workspace-title h1,
+  .workspace .desk:has(.resume-list) .workspace-title h1 {
+    font-size: 10vw;
+  }
+  .workspace .workspace-title > div {
+    max-width: 60%;
+  }
+  .workspace .workspace-title,
+  .workspace .desk:not(.reading):has(.resume-list) .workspace-title {
+    min-height: 220px;
+  }
+}
+@media (max-width: 699px) {
+  .workspace .workspace-title > div {
+    max-width: 100%;
+  }
+  .workspace .workspace-title h1,
+  .workspace .desk:has(.resume-list) .workspace-title h1 {
+    font-size: 11.8vw;
+    margin: 16px 0 20px;
+  }
+  .workspace .workspace-title,
+  .workspace .desk:not(.reading):has(.resume-list) .workspace-title {
+    min-height: 0;
+    padding: 20px 0 0;
+    margin: 0 0 26px;
+  }
+  .workspace .workspace-title p {
+    max-width: 100%;
+    min-height: 0;
+    margin-top: 40px;
+    font-size: 14px;
+    text-wrap: pretty;
+  }
+  .workspace .section-index {
+    font-size: 9px;
+    gap: 8px;
+    letter-spacing: 0.14em;
+  }
+  .workspace .section-index span {
+    gap: 7px;
+  }
+  .workspace .section-index span:after {
+    width: 25px;
+  }
+  .sculpture {
+    height: 235px;
+    top: -36px;
+  }
+  .workspace .workspace-index,
+  .workspace .desk:not(.reading) {
+    padding-top: 22px;
+  }
+  .workspace .workspace-index .index-controls {
+    padding: 9px;
+    background: var(--glass);
+    border-radius: 21px;
+  }
+  .workspace .index-filter {
+    background: none;
+    border: 0;
+    padding: 0 7px;
+  }
+  .workspace .index-controls .primary,
+  .workspace .index-controls select {
+    min-height: 44px;
+  }
+  .workspace .index-controls .refresh-index {
+    border-radius: 50%;
+    width: 44px;
+  }
+  .workspace .index-empty {
+    padding: 21px 16px;
+    gap: 14px;
+    font-size: 14px;
+  }
+  .workspace .index-empty > svg {
+    width: 36px;
+    height: 40px;
+    padding: 8px;
+  }
+  .workspace .index-empty a {
+    font-size: 13px;
+  }
+  .workspace .desk:not(.reading) .composer {
+    padding: 17px 13px 14px;
+  }
+  .workspace .starting-points {
+    gap: 7px;
+    margin: 14px 0;
+  }
+  .workspace .starting-points button {
+    font-size: 12px;
+    padding: 0 10px;
+    min-height: 34px;
+    gap: 6px;
+  }
+  .workspace .starting-points button svg {
+    display: none;
+  }
+  .workspace .desk .suggest {
+    gap: 14px;
+  }
+  .collection-bar {
+    gap: 6px;
+  }
+  .collection-bar select,
+  .collection-bar button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .workspace .time-entry .row,
+  .workspace .discover .row {
+    padding: 16px 10px;
+    gap: 8px;
+  }
+  .workspace .time-entry .index-symbol {
+    display: none;
+  }
+  .workspace .time-entry .row b {
+    font-size: 16px;
+  }
+  .workspace .studio .reader .bottom button {
+    font-size: 12px;
+    padding: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace[data-motion="on"] *,
+  .workspace[data-motion="on"] *::after,
+  .workspace[data-motion="on"] *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

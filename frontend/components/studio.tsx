@@ -61,6 +61,8 @@ import {
 import { Reader, type Clip } from "./reader";
 import {
   shortlist,
+  contextRows,
+  refersBack,
   chapterEvidence,
   readingGuide,
   mapProse,
@@ -197,6 +199,15 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
   const [otherSource, openOther] = useState<LocalPaper>();
+  const [selection, attach] = useState<Evidence>();
+  const composer = useRef<HTMLTextAreaElement>(null);
+  function prepare(text: string, pin?: Evidence) {
+    select("chat");
+    toggleWeb(false);
+    attach(pin);
+    ask(text);
+    requestAnimationFrame(() => composer.current?.focus());
+  }
   const scroll = useRef<HTMLDivElement>(null);
   const docRef = useRef(paper.id);
   const revision = useRef(0);
@@ -381,7 +392,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
   const [consent, pendingRequest] = useState<null | (() => void)>(null);
   const [stream, preview] = useState("");
   const [fallback, setFallback] = useState<{
-    job: "topics" | "lesson";
+    job: "topics" | "lesson" | "chat" | "summary";
     q: string;
   }>();
   const [webDraft, editWeb] = useState<{ question: string; query: string }>();
@@ -410,6 +421,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     webQuery?: string,
     documentOnly = false,
     localGuide = false,
+    pin?: Evidence,
   ): Promise<void> {
     if (busy || !source) return;
     if (!q.trim()) {
@@ -419,6 +431,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     if (
       job === "chat" &&
       !documentOnly &&
+      !pin &&
       !webQuery &&
       (webMode || webIntent(q))
     ) {
@@ -428,6 +441,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     let number = scope;
     if (
       !localGuide &&
+      !pin &&
       !webQuery &&
       !visual &&
       ["chat", "lesson", "topics", "summary", "sheet"].includes(job)
@@ -448,7 +462,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       }
       if (number !== scope) chooseScope(number);
     }
-    if (job === "chat" && !webQuery) {
+    if (job === "chat" && !webQuery && !pin && !localGuide) {
       const kind = intent(q);
       if (
         kind === "cards" ||
@@ -526,7 +540,16 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     ) {
       pendingRequest(() => () => {
         sessionStorage.setItem("av-consent:" + (profile.id || "guest"), "yes");
-        void run(job, q, image, visual, webQuery, documentOnly);
+        void run(
+          job,
+          q,
+          image,
+          visual,
+          webQuery,
+          documentOnly,
+          localGuide,
+          pin,
+        );
       });
       return;
     }
@@ -538,13 +561,18 @@ export default function Studio({ paper, initial, start, exit }: Props) {
     setTab("chat");
     show(false);
     try {
-      const files = visual
-        ? [current!]
-        : [source, ...(await Promise.all(ids.map(readPaper)))];
+      if (pin && pin.doc_id !== source.id && !ids.includes(pin.doc_id))
+        throw Error("Reopen the selected document to ask about it.");
+      const files = pin
+        ? [pin.doc_id === source.id ? source : await readPaper(pin.doc_id)]
+        : visual
+          ? [current!]
+          : [source, ...(await Promise.all(ids.map(readPaper)))];
       if (files.some((f) => !f))
         throw Error("A selected source is missing. Check your library.");
       const chapter =
         !visual &&
+        !pin &&
         !webQuery &&
         number !== undefined &&
         (teaching || ["summary", "sheet", "chat"].includes(job))
@@ -603,6 +631,18 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         }));
       }
       const excerptMode = (!mode || localGuide) && !image;
+      const priorRows =
+        active &&
+        active.conversation === conversation &&
+        !active.webQuery &&
+        !webQuery &&
+        !visual &&
+        !pin &&
+        (job === "chat" || teaching) &&
+        chapterNumber(active.chapter || "") === chapterNumber(chapter || "") &&
+        (refersBack(q) || studyFollowUp(q))
+          ? contextRows(all, active.citations || [], engine ? 4 : 6)
+          : [];
       let answer = "",
         citations: Evidence[] = [],
         model = "";
@@ -617,7 +657,17 @@ export default function Studio({ paper, initial, start, exit }: Props) {
           (chapter ? chapter + " · " : "") +
           "On device · PDF extracts and recall · No AI";
       } else if (excerptMode) {
-        if (job === "summary") {
+        if (
+          priorRows.length &&
+          /^(?:show (?:me )?(?:the )?context|nearby passages|more context|surrounding text)[.?! ]*$/i.test(
+            q.trim(),
+          )
+        ) {
+          citations = priorRows.slice(0, 3);
+          answer = citations
+            .map((p, i) => p.text_snippet + " [S" + (i + 1) + "]")
+            .join("\n\n");
+        } else if (job === "summary") {
           const tips = spread(
             all.filter((p) => p.doc_id === source.id),
             8,
@@ -672,6 +722,20 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               .filter((c) => c.doc_id === f.id)
               .slice(0, Math.floor(8 / files.length)),
           );
+        if (pin) {
+          const adjacent = contextRows(all, [pin], 3);
+          if (!adjacent[0]?.text_snippet.includes(pin.text_snippet))
+            throw Error("The selection has changed. Select it again.");
+          candidates = [
+            pin,
+            ...adjacent.filter((p) => p.text_snippet !== pin.text_snippet),
+          ];
+        } else if (priorRows.length) {
+          candidates = [...new Set([...priorRows, ...candidates])].slice(
+            0,
+            engine ? 8 : 10,
+          );
+        }
         if (web.length)
           candidates = [...web, ...candidates.slice(0, engine ? 3 : 8)];
         const sources = candidates.map((p) => {
@@ -694,7 +758,11 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         });
         const pipeline = job === "team" ? stages : [job];
         let prior = include ? book.notes.slice(-1200) : "";
+        if (pin)
+          prior +=
+            "\nThe reader selected the text numbered [S1]. Focus on that selection, using neighboring passages for context. Cite [S1] when referring to the selection.";
         if (
+          !pin &&
           (job === "chat" || teaching) &&
           active?.model?.match(/gemini|OpenRouter|Browser AI|Ollama/) &&
           active.conversation === conversation &&
@@ -855,13 +923,20 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         ].includes(job)
           ? job
           : undefined,
-        question: q,
+        question: pin
+          ? q +
+            " · “" +
+            pin.text_snippet.slice(0, 100) +
+            (pin.text_snippet.length > 100 ? "…" : "") +
+            "”"
+          : q,
         answer,
         citations,
         model,
         created_at: new Date().toISOString(),
       };
       setTurns((old) => [...old, entry]);
+      attach(undefined);
       remember("");
       toggleWeb(false);
       ask("");
@@ -869,7 +944,12 @@ export default function Studio({ paper, initial, start, exit }: Props) {
       await logEntry(entry).catch(() => toast.error("Could not save history."));
     } catch (e) {
       if (
-        (job === "lesson" || job === "topics") &&
+        (job === "lesson" ||
+          job === "topics" ||
+          job === "chat" ||
+          job === "summary") &&
+        !pin &&
+        !image &&
         !localGuide &&
         mode &&
         !webQuery
@@ -1051,6 +1131,23 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             go={go}
             focus={focus}
             quote={quote}
+            generative={mode}
+            discuss={(clip) => {
+              if (!mode) {
+                prepare(clip.quote.slice(0, 4000));
+                return;
+              }
+              prepare(
+                "Explain the selected passage in simple terms. Why does it matter?",
+                {
+                  filename: current.filename,
+                  doc_id: current.id,
+                  chunk_id: clip.chunk,
+                  page: clip.page,
+                  text_snippet: clip.quote.slice(0, 1250),
+                },
+              );
+            }}
             clips={otherSource ? [] : book.clips}
             add={(c) => {
               if (otherSource) {
@@ -1306,10 +1403,46 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                                 ?.trim() || "";
                         void jump(
                           c,
-                          part && c.text_snippet.includes(part) ? part : "",
+                          part && c.text_snippet.includes(part)
+                            ? part
+                            : c.text_snippet,
                         );
                       }}
                     />
+                    {e === active &&
+                      !busy &&
+                      !!e.citations?.some((c) => !c.web) &&
+                      !e.webQuery &&
+                      !question &&
+                      !selection && (
+                        <div
+                          className="follow-prompts"
+                          aria-label="Follow-up questions"
+                        >
+                          {(mode
+                            ? [
+                                [
+                                  "Simplify",
+                                  "Explain that in simpler terms, one idea at a time.",
+                                ],
+                                [
+                                  "Worked example",
+                                  "Give one worked example of the same concept using the cited sources.",
+                                ],
+                                [
+                                  "Hinglish",
+                                  "Isko simple Hinglish mein samjhao, technical terms English mein rakho.",
+                                ],
+                              ]
+                            : [["Nearby passages", "Show the context"]]
+                          ).map(([label, prompt]) => (
+                            <button key={label} onClick={() => prepare(prompt)}>
+                              <Sparkles size={13} />
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     <div className="bar">
                       <button onClick={() => add(formatEntry(e))}>
                         <ClipboardPlus />
@@ -1705,7 +1838,16 @@ export default function Studio({ paper, initial, start, exit }: Props) {
               className="askbox"
               onSubmit={(e) => {
                 e.preventDefault();
-                void run(task, question);
+                void run(
+                  task,
+                  question,
+                  undefined,
+                  undefined,
+                  undefined,
+                  false,
+                  false,
+                  task === "chat" && mode && !webMode ? selection : undefined,
+                );
               }}
             >
               {task !== "chat" && (
@@ -1718,7 +1860,23 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                   <X />
                 </button>
               )}
+              {selection && mode && task === "chat" && !webMode && (
+                <button
+                  className="context-pill"
+                  type="button"
+                  aria-label="Remove selected passage"
+                  title="Remove selected passage"
+                  onClick={() => attach(undefined)}
+                >
+                  <FileText />
+                  <span>
+                    p. {selection.page} · {selection.text_snippet}
+                  </span>
+                  <X />
+                </button>
+              )}
               <textarea
+                ref={composer}
                 aria-label="Question"
                 maxLength={4000}
                 placeholder={
@@ -1750,7 +1908,10 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                     type="button"
                     aria-pressed={webMode}
                     disabled={busy}
-                    onClick={() => toggleWeb(!webMode)}
+                    onClick={() => {
+                      attach(undefined);
+                      toggleWeb(!webMode);
+                    }}
                     title="Review a web search before sending"
                   >
                     <Globe2 /> {webMode ? "Web + PDF" : "Web"}

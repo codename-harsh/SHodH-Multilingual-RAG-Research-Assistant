@@ -1,7 +1,15 @@
 "use client";
 import { useState, useEffect } from "react";
 import { WorkspaceTitle } from "@/components/workspace-title";
-import { ArrowUpRight, Bookmark, Copy, Search } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bookmark,
+  Copy,
+  Search,
+  MountainSnow,
+  Languages,
+  Orbit,
+} from "lucide-react";
 import { newResults, openAlexRows } from "@/lib/catalogue";
 import { toast } from "sonner";
 import { get, set } from "@/lib/store";
@@ -21,6 +29,10 @@ function parse(xml: string) {
     title: e.querySelector("title")?.textContent?.trim() || "",
     url:
       e.querySelector("id")?.textContent?.replace("http://", "https://") || "",
+    open: e
+      .querySelector("link[title='pdf']")
+      ?.getAttribute("href")
+      ?.replace("http://", "https://"),
     year: Number(e.querySelector("published")?.textContent?.slice(0, 4)),
     authors: Array.from(
       e.querySelectorAll("author name"),
@@ -61,6 +73,8 @@ async function catalogue(q: string, via: string) {
   );
 }
 export default function Discover() {
+  const [ordering, sort] = useState("recent");
+  const [accessible, onlyOpen] = useState(false);
   const [watches, setWatches] = useState<Watch[]>([]);
   const [last, setLast] = useState<Watch>();
   const [updates, setUpdates] = useState<Record<string, Work[] | null>>({});
@@ -108,6 +122,7 @@ export default function Discover() {
   async function search(topic = q) {
     if (!topic.trim() || busy) return;
     show(false);
+    onlyOpen(false);
     setBusy(true);
     message("Searching…");
     results([]);
@@ -127,10 +142,16 @@ export default function Discover() {
       setBusy(false);
     }
   }
+  const pool = view ? saved : rows;
+  const hasOpen = pool.some((p) => p.open?.startsWith("https://"));
+  const visible = pool.filter(
+    (x) => !accessible || !hasOpen || x.open?.startsWith("https://"),
+  );
+  if (ordering === "recent") visible.sort((a, b) => b.year - a.year);
   return (
     <section className="workspace-index discover">
       <WorkspaceTitle section="Discover">
-        Find papers across Crossref, OpenAlex and arXiv.
+        Find papers across <em>Crossref, OpenAlex and arXiv.</em>
       </WorkspaceTitle>
       <form
         className="index-controls"
@@ -164,10 +185,22 @@ export default function Discover() {
         </button>
       </form>
       <div className="reading-switch">
-        <button aria-pressed={!view} onClick={() => show(false)}>
+        <button
+          aria-pressed={!view}
+          onClick={() => {
+            show(false);
+            onlyOpen(false);
+          }}
+        >
           Results
         </button>
-        <button aria-pressed={view} onClick={() => show(true)}>
+        <button
+          aria-pressed={view}
+          onClick={() => {
+            show(true);
+            onlyOpen(false);
+          }}
+        >
           <Bookmark size={15} />
           Reading list <span>{saved.length}</span>
         </button>
@@ -176,18 +209,22 @@ export default function Discover() {
         <div className="topic-samples">
           <small>Try a topic</small>
           {["Glacial lakes", "Multilingual retrieval", "Quantum computing"].map(
-            (topic) => (
-              <button
-                key={topic}
-                onClick={() => {
-                  query(topic);
-                  void search(topic);
-                }}
-              >
-                {topic}
-                <ArrowUpRight />
-              </button>
-            ),
+            (topic, i) => {
+              const Icon = [MountainSnow, Languages, Orbit][i];
+              return (
+                <button
+                  key={topic}
+                  onClick={() => {
+                    query(topic);
+                    void search(topic);
+                  }}
+                >
+                  <Icon />
+                  {topic}
+                  <ArrowUpRight />
+                </button>
+              );
+            },
           )}
         </div>
       )}
@@ -291,67 +328,100 @@ export default function Discover() {
             : msg}
         </p>
       )}
-      {[...(view ? saved : rows)]
-        .sort((a, b) => b.year - a.year)
-        .map((x) => {
-          const has = saved.some((w) => w.url === x.url);
-          return (
-            <div key={x.url} className="row">
-              <b>{x.year || "—"}</b>
-              <div className="flex-1 min-w-0">
-                <a target="_blank" rel="noreferrer" href={x.url}>
-                  {x.title} <ArrowUpRight className="inline" />
+      {!!pool.length && (
+        <div className="collection-bar">
+          <strong>
+            {visible.length} {visible.length === 1 ? "paper" : "papers"}
+          </strong>
+          <select
+            aria-label="Sort papers"
+            value={ordering}
+            onChange={(e) => sort(e.target.value)}
+          >
+            <option value="recent">Newest first</option>
+            <option value="original">
+              {view ? "Saved order" : "Catalogue order"}
+            </option>
+          </select>
+          {hasOpen && (
+            <button
+              aria-pressed={accessible}
+              onClick={() => onlyOpen(!accessible)}
+            >
+              Open access
+            </button>
+          )}
+        </div>
+      )}
+      {!!pool.length && !visible.length && (
+        <p className="muted py-6">
+          No open-access links in these results. Turn off the filter to see all
+          papers.
+        </p>
+      )}
+      {visible.map((x, i) => {
+        const has = saved.some((w) => w.url === x.url);
+        return (
+          <div
+            key={x.url}
+            className="row"
+            style={{ "--order": Math.min(i, 8) } as React.CSSProperties}
+          >
+            <b>{x.year || "—"}</b>
+            <div className="flex-1 min-w-0">
+              <a target="_blank" rel="noreferrer" href={x.url}>
+                {x.title} <ArrowUpRight className="inline" />
+              </a>
+              <small>
+                {x.authors?.join(", ")} {x.retracted && " · RETRACTED"}
+              </small>
+              {x.open?.startsWith("https://") && (
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                  href={x.open}
+                >
+                  Open access
                 </a>
-                <small>
-                  {x.authors?.join(", ")} {x.retracted && " · RETRACTED"}
-                </small>
-                {x.open?.startsWith("https://") && (
-                  <a
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline"
-                    href={x.open}
-                  >
-                    Open access
-                  </a>
-                )}
-              </div>
-              <button
-                className="icon"
-                aria-label="Copy citation"
-                title="Copy citation"
-                onClick={() =>
-                  navigator.clipboard
-                    .writeText(
-                      [x.authors?.join(", "), x.year, x.title, x.url]
-                        .filter(Boolean)
-                        .join(". "),
-                    )
-                    .then(() => toast.success("Citation copied"))
-                    .catch(() => toast.error("Clipboard unavailable"))
-                }
-              >
-                <Copy />
-              </button>
-              <button
-                className="icon"
-                aria-label="Save paper"
-                title={has ? "Remove from reading list" : "Save paper"}
-                aria-pressed={has}
-                onClick={() => {
-                  const next = has
-                    ? saved.filter((w) => w.url !== x.url)
-                    : [...saved, x];
-                  set("anvyrith-reading", next)
-                    .then(() => save(next))
-                    .catch(() => toast.error("Could not save."));
-                }}
-              >
-                <Bookmark fill={has ? "currentColor" : "none"} />
-              </button>
+              )}
             </div>
-          );
-        })}
+            <button
+              className="icon"
+              aria-label="Copy citation"
+              title="Copy citation"
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(
+                    [x.authors?.join(", "), x.year, x.title, x.url]
+                      .filter(Boolean)
+                      .join(". "),
+                  )
+                  .then(() => toast.success("Citation copied"))
+                  .catch(() => toast.error("Clipboard unavailable"))
+              }
+            >
+              <Copy />
+            </button>
+            <button
+              className="icon"
+              aria-label="Save paper"
+              title={has ? "Remove from reading list" : "Save paper"}
+              aria-pressed={has}
+              onClick={() => {
+                const next = has
+                  ? saved.filter((w) => w.url !== x.url)
+                  : [...saved, x];
+                set("anvyrith-reading", next)
+                  .then(() => save(next))
+                  .catch(() => toast.error("Could not save."));
+              }}
+            >
+              <Bookmark fill={has ? "currentColor" : "none"} />
+            </button>
+          </div>
+        );
+      })}
     </section>
   );
 }

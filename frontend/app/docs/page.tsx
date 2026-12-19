@@ -1,7 +1,15 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowUpRight, FileText, Plus, Trash2, RefreshCw } from "lucide-react";
+import {
+  ArrowUpRight,
+  FileText,
+  Plus,
+  Trash2,
+  RefreshCw,
+  LayoutGrid,
+  List,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useWorkspace } from "@/components/auth-gate";
 import { Dialog } from "@/components/ui/dialog";
@@ -13,6 +21,8 @@ export default function Docs() {
   const { docs, ai, refresh, loading, busy, profile } = useWorkspace();
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState("");
+  const [shelf, setShelf] = useState(true);
+  const [order, sort] = useState("newest");
   const [target, setTarget] = useState<Paper | null>(null);
   const [deleting, setDeleting] = useState(false);
   useEffect(() => {
@@ -43,11 +53,19 @@ export default function Docs() {
       setDeleting(false);
     }
   }
-  const filtered = docs.filter((d) =>
-    ((d.project || "") + " " + d.filename)
-      .toLowerCase()
-      .includes(filter.toLowerCase()),
-  );
+  const filtered = docs
+    .filter((d) =>
+      ((d.project || "") + " " + d.filename)
+        .toLowerCase()
+        .includes(filter.toLowerCase()),
+    )
+    .sort((a, b) =>
+      order === "name"
+        ? a.filename.localeCompare(b.filename, undefined, { numeric: true })
+        : order === "size"
+          ? b.n_chunks - a.n_chunks
+          : b.uploaded_at.localeCompare(a.uploaded_at),
+    );
   return (
     <section className="workspace-index library-index">
       <WorkspaceTitle section="Library">
@@ -84,49 +102,85 @@ export default function Docs() {
           <Plus size={17} /> Add file
         </Link>
       </div>
-      {filtered.map((d) => {
-        const ready = d.status === "complete" && d.n_chunks > 0;
-        const status =
-          ["queued", "processing"].includes(d.status) &&
-          Date.now() - Date.parse(d.uploaded_at) > 300000
-            ? "Delayed · refresh to check"
-            : d.status;
-        const info = (
-          <>
-            <span className="index-symbol">
-              <FileText size={19} />
-            </span>
-            <span className="min-w-0">
-              <b className="block truncate">{d.filename}</b>
-              <small>
-                {d.project && d.project + " · "}
-                {ready ? d.n_chunks + " passages" : status} ·{" "}
-                {new Date(d.uploaded_at).toLocaleDateString()}
-              </small>
-            </span>
-          </>
-        );
-        return (
-          <div key={d.id} className="row">
-            {ready ? (
-              <Link className="doc" href={"/chat?doc=" + d.id}>
-                {info}
-                <ArrowUpRight className="ml-auto" size={17} />
-              </Link>
-            ) : (
-              <div className="doc">{info}</div>
-            )}
-            <button
-              className="icon remove-file"
-              disabled={busy || d.status === "processing"}
-              aria-label={"Remove " + d.filename}
-              onClick={() => setTarget(d)}
+      {!!docs.length && (
+        <div className="collection-bar">
+          <strong>
+            {filtered.length} {filtered.length === 1 ? "file" : "files"}
+          </strong>
+          <select
+            aria-label="Sort documents"
+            value={order}
+            onChange={(e) => sort(e.target.value)}
+          >
+            <option value="newest">Newest first</option>
+            <option value="name">Name A–Z</option>
+            <option value="size">Most passages</option>
+          </select>
+          <button
+            aria-label="Grid view"
+            aria-pressed={shelf}
+            onClick={() => setShelf(true)}
+          >
+            <LayoutGrid size={17} />
+          </button>
+          <button
+            aria-label="List view"
+            aria-pressed={!shelf}
+            onClick={() => setShelf(false)}
+          >
+            <List size={18} />
+          </button>
+        </div>
+      )}
+      <div className={shelf ? "book-shelf" : "book-list"}>
+        {filtered.map((d, i) => {
+          const ready = d.status === "complete" && d.n_chunks > 0;
+          const status =
+            ["queued", "processing"].includes(d.status) &&
+            Date.now() - Date.parse(d.uploaded_at) > 300000
+              ? "Delayed · refresh to check"
+              : d.status;
+          const info = (
+            <>
+              <span className="index-symbol">
+                <FileText size={19} />
+              </span>
+              <span className="min-w-0">
+                <b className="block truncate">{d.filename}</b>
+                <small>
+                  {d.project && d.project + " · "}
+                  {ready ? d.n_chunks + " passages" : status} ·{" "}
+                  {new Date(d.uploaded_at).toLocaleDateString()}
+                </small>
+              </span>
+            </>
+          );
+          return (
+            <div
+              key={d.id}
+              className="row"
+              style={{ "--order": Math.min(i, 8) } as React.CSSProperties}
             >
-              <Trash2 size={16} />
-            </button>
-          </div>
-        );
-      })}
+              {ready ? (
+                <Link className="doc" href={"/chat?doc=" + d.id}>
+                  {info}
+                  <ArrowUpRight className="ml-auto" size={17} />
+                </Link>
+              ) : (
+                <div className="doc">{info}</div>
+              )}
+              <button
+                className="icon remove-file"
+                disabled={busy || d.status === "processing"}
+                aria-label={"Remove " + d.filename}
+                onClick={() => setTarget(d)}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
       {!filtered.length && (
         <div className="index-empty" role="status">
           <FileText size={23} />
@@ -137,14 +191,19 @@ export default function Docs() {
               "No documents match this search."
             ) : (
               <>
-                <strong>Your library is empty.</strong>
-                <span>Add a file or try the sample PDF in Studio.</span>
+                <strong>
+                  Start your <em>collection.</em>
+                </strong>
+                <span>
+                  Add your first paper, or explore Alpine Lakes with a guided
+                  example.
+                </span>
               </>
             )}
           </div>
           {!loading && !filter && (
-            <Link href="/chat">
-              Open Studio <ArrowUpRight size={16} />
+            <Link href="/#preview">
+              Try sample PDF <ArrowUpRight size={16} />
             </Link>
           )}
         </div>

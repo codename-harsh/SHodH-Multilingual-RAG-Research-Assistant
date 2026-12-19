@@ -528,11 +528,15 @@ export function Desk() {
         </div>
       ) : (
         <WorkspaceTitle section="Studio" upload={uploading && !doc}>
-          {uploading && !doc
-            ? "Drop a file here or choose one from your device."
-            : selected
-              ? selected.filename
-              : "Ask a question in your language and follow the answer back to the page."}
+          {uploading && !doc ? (
+            "Drop a file here or choose one from your device."
+          ) : selected ? (
+            selected.filename
+          ) : (
+            <>
+              Ask in your language. Follow the answer <em>to its source.</em>
+            </>
+          )}
         </WorkspaceTitle>
       )}
       <form
@@ -627,6 +631,35 @@ export function Desk() {
       {problem && (
         <div className="warning glass" role="alert">
           {problem} <button onClick={() => setProblem("")}>Dismiss</button>
+        </div>
+      )}
+      {!active && !doc && !busy && !ai && !uploading && !question && (
+        <div className="starting-points" aria-label="Suggested questions">
+          {[
+            [
+              "Key takeaways",
+              "Summarize the key findings and show the source for each one.",
+            ],
+            [
+              "Teach in Hinglish",
+              "Mujhe ye document simple Hinglish mein padha do, examples ke saath.",
+            ],
+            [
+              "Exam prep",
+              "What should I revise first? Rank the important topics and suggest practice questions.",
+            ],
+          ].map(([label, prompt]) => (
+            <button
+              key={label}
+              onClick={() => {
+                setQ(prompt);
+                field.current?.focus();
+              }}
+            >
+              <Sparkles size={14} />
+              {label}
+            </button>
+          ))}
         </div>
       )}
       {!active && !doc && !busy && (

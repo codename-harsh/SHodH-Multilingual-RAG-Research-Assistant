@@ -29,27 +29,6 @@
 .day .workspace:before {
   display: none;
 }
-.workspace-light {
-  position: absolute;
-  inset: 0 0 auto;
-  height: clamp(510px, 75svh, 830px);
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.55;
-  mask-image: linear-gradient(black 20%, transparent 96%);
-}
-.workspace-light .light-corridor {
-  transform: scaleX(-1);
-  mask-image: linear-gradient(to right, black, transparent 70%);
-}
-.day .workspace-light {
-  mix-blend-mode: multiply;
-  opacity: 0.21;
-  filter: invert(1) hue-rotate(180deg);
-}
-.workspace:has(.studio, .reading) .workspace-light {
-  display: none;
-}
 .workspace .mast {
   padding: 24px var(--gutter);
   display: flex;
@@ -226,76 +205,6 @@
   overflow-wrap: anywhere;
   letter-spacing: -0.015em;
 }
-.workspace .workspace-art {
-  height: auto;
-  position: absolute;
-  right: 0;
-  width: 42%;
-  pointer-events: none;
-  max-height: 115%;
-  overflow: visible;
-  color: var(--lav);
-  z-index: -1;
-  filter: drop-shadow(0 0 17px color-mix(in srgb, var(--lav) 24%, transparent));
-}
-.draft-guides {
-  opacity: 0.5;
-}
-.satellite {
-  cx: 0;
-  r: 5;
-  offset-path: ellipse(176px 31px at 0 0);
-  offset-distance: 7%;
-  filter: drop-shadow(0 0 6px currentColor);
-}
-.workspace[data-motion="on"] .art-float {
-  animation: av-drift 5.6s ease-in-out infinite alternate;
-}
-.workspace[data-motion="on"] .art-sheet {
-  animation: av-edge 3.6s ease-in-out infinite;
-}
-.workspace[data-motion="on"] .satellite {
-  animation: av-orbit 8s linear infinite;
-}
-.workspace[data-motion="on"] .clock-arm {
-  animation: av-clock 16s linear infinite;
-}
-.workspace[data-motion="on"] .art-core {
-  animation: av-breath 2.4s infinite alternate;
-}
-@keyframes av-drift {
-  from {
-    translate: 0 -6px;
-  }
-  to {
-    translate: 0 6px;
-  }
-}
-@keyframes av-edge {
-  50% {
-    translate: 0 -7px;
-    stroke-width: 1.8px;
-  }
-}
-@keyframes av-orbit {
-  from {
-    offset-distance: 7%;
-  }
-  to {
-    offset-distance: 107%;
-  }
-}
-@keyframes av-clock {
-  to {
-    rotate: 360deg;
-  }
-}
-@keyframes av-breath {
-  to {
-    opacity: 0.6;
-    scale: 1.45;
-  }
-}
 @keyframes av-show {
   from {
     opacity: 0;
@@ -316,7 +225,6 @@
 }
 .workspace[data-motion="on"]
   :is(
-    .workspace-art,
     .section-index,
     .workspace-title p,
     .index-controls,
@@ -329,7 +237,7 @@
   ) {
   animation: av-show 0.68s var(--spring) both;
 }
-.workspace[data-motion="on"] :is(.workspace-art, .workspace-title p) {
+.workspace[data-motion="on"] .workspace-title p {
   animation-delay: 0.07s;
 }
 .workspace[data-motion="on"]
@@ -980,14 +888,7 @@
     font-size: 9px;
     gap: 6px;
   }
-  .workspace .workspace-art {
-    width: 41%;
-    top: -7px;
-    right: -3.8vw;
-  }
-  .workspace-light {
-    height: 440px;
-  }
+
   .workspace-index,
   .workspace .desk:not(.reading) {
     padding: clamp(44px, 7svh, 64px) 0 34px;
@@ -1312,9 +1213,7 @@
 .workspace .desk:has(.resume-list) .workspace-title h1 {
   font-size: clamp(58px, 6.8vw, 108px);
 }
-.workspace .desk:has(.resume-list) .workspace-art {
-  max-height: 105%;
-}
+
 @media (max-width: 680px) {
   .workspace .desk:not(.reading):has(.resume-list) .workspace-title {
     min-height: 165px;

@@ -13,7 +13,7 @@ import { Toaster } from "sonner";
 import { ThemeToggle } from "./theme-toggle";
 import { useWorkspace } from "./auth-gate";
 import { PointerLight } from "./pointer-light";
-import { LightCorridor } from "./light-corridor";
+
 import { MotionProvider, MotionButton, useMotion } from "./motion";
 
 export function Mark() {
@@ -61,13 +61,6 @@ function Content({ children }: { children: React.ReactNode }) {
       <div className="landscape" aria-hidden />
       {playing && <PointerLight />}
       <div className="stars" aria-hidden />
-      {["/chat", "/upload", "/docs", "/history", "/discover"].includes(
-        path,
-      ) && (
-        <div className="workspace-light" aria-hidden>
-          <LightCorridor studio />
-        </div>
-      )}
       <header className="mast">
         <Link href="/" className="logo">
           <Mark />
@@ -83,7 +76,7 @@ function Content({ children }: { children: React.ReactNode }) {
           </nav>
         ) : (
           <nav className="workspace-nav" aria-label="Workspace">
-            {links.map(([url, label], index) => (
+            {links.map(([url, label]) => (
               <Link
                 key={url}
                 href={url}
@@ -94,7 +87,6 @@ function Content({ children }: { children: React.ReactNode }) {
                     : undefined
                 }
               >
-                <span aria-hidden>0{index + 1} /</span>
                 {label}
               </Link>
             ))}

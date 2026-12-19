@@ -39,6 +39,8 @@ export function Reader({
   quote,
   clips,
   add,
+  discuss,
+  generative,
   analyze,
   busy,
   cloud,
@@ -50,6 +52,8 @@ export function Reader({
   quote: string;
   clips: Clip[];
   add: (c: Clip) => void;
+  discuss: (c: Clip) => void;
+  generative: boolean;
   analyze: (image: string, p: Passage) => void;
   busy: boolean;
   cloud: boolean;
@@ -119,7 +123,10 @@ export function Reader({
     const s = window.getSelection();
     if (!s?.rangeCount || !s.toString().trim()) return;
     const r = s.getRangeAt(0);
-    const el = r.startContainer.parentElement?.closest("[data-chunk]");
+    const node = r.startContainer;
+    const el = (node instanceof Element ? node : node.parentElement)?.closest(
+      "[data-chunk]",
+    );
     if (!el || !el.contains(r.endContainer)) return;
     const before = r.cloneRange();
     before.selectNodeContents(el);
@@ -339,8 +346,22 @@ export function Reader({
             <small>
               {selection
                 ? selection.quote.slice(0, 36) + "…"
-                : "Select text to save a highlight"}
+                : "Select text to ask about it or highlight it"}
             </small>
+            {selection && (
+              <button
+                className="ask-selection"
+                disabled={busy}
+                onClick={() => {
+                  discuss(selection);
+                  setSelection(undefined);
+                  window.getSelection()?.removeAllRanges();
+                }}
+              >
+                <ScanEye />
+                {generative ? "Ask AI" : "Find related"}
+              </button>
+            )}
             <button
               disabled={!selection}
               onClick={() => {
