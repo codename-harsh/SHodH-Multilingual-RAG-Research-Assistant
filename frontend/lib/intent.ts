@@ -1,4 +1,10 @@
+export function rephraseFollowUp(q: string) {
+  return /^(?:(?:isko|ise|pichla answer|previous answer)\s+(?:(?:simple|easy|hinglish|hindi|english|mein|me|words|language|aur|asaan)\s+)*(?:samjha(?:o| do| de)|batao)|(?:explain|say|rephrase|simplify|translate)\s+(?:that|it|this|the previous answer|your (?:last|previous) answer)(?:\s+(?:again|in|simpler|simple|terms|words|hinglish|hindi|english|briefly|language))*|इसे आसान भाषा में समझाओ)(?:[,.!?]|$)/i.test(
+    q.trim(),
+  );
+}
 export function intent(q: string) {
+  if (rephraseFollowUp(q)) return "chat";
   const s = q.toLowerCase();
   if (/\b(mind[ -]?map|concept (map|graph)|knowledge graph)\b|माइंड मैप/.test(s))
     return "map";

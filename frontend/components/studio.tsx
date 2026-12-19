@@ -9,6 +9,7 @@ import {
   intent,
   selectChapter,
   studyFollowUp,
+  rephraseFollowUp,
 } from "@/lib/intent";
 import {
   community,
@@ -631,6 +632,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         }));
       }
       const excerptMode = (!mode || localGuide) && !image;
+      const rephrasing = job === "chat" && rephraseFollowUp(q);
       const priorRows =
         active &&
         active.conversation === conversation &&
@@ -640,8 +642,13 @@ export default function Studio({ paper, initial, start, exit }: Props) {
         !pin &&
         (job === "chat" || teaching) &&
         chapterNumber(active.chapter || "") === chapterNumber(chapter || "") &&
-        (refersBack(q) || studyFollowUp(q))
-          ? contextRows(all, active.citations || [], engine ? 4 : 6)
+        (rephrasing || refersBack(q) || studyFollowUp(q))
+          ? contextRows(
+              all,
+              active.citations || [],
+              engine ? 4 : 6,
+              !rephrasing,
+            )
           : [];
       let answer = "",
         citations: Evidence[] = [],
@@ -730,6 +737,8 @@ export default function Studio({ paper, initial, start, exit }: Props) {
             pin,
             ...adjacent.filter((p) => p.text_snippet !== pin.text_snippet),
           ];
+        } else if (rephrasing && priorRows.length) {
+          candidates = priorRows;
         } else if (priorRows.length) {
           candidates = [...new Set([...priorRows, ...candidates])].slice(
             0,
@@ -1431,7 +1440,7 @@ export default function Studio({ paper, initial, start, exit }: Props) {
                                 ],
                                 [
                                   "Hinglish",
-                                  "Isko simple Hinglish mein samjhao, technical terms English mein rakho.",
+                                  "Pichla answer simple Hinglish mein samjhao, sirf usi topic par. Technical terms English mein rakho.",
                                 ],
                               ]
                             : [["Nearby passages", "Show the context"]]

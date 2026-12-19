@@ -8,7 +8,7 @@ export const jobs = {
     "Build an exam-focused study guide from these excerpts. Rank topics in a numbered list, most useful first. Base priorities on central concepts, dependencies and emphasis in the evidence. Explain why each topic matters, what to understand, key definitions or formulas where supported, and a plausible practice question with an answer outline. Close with a suggested revision order. Label priorities as study recommendations, never predictions of marks or actual exam questions. Give fewer topics if evidence is sparse.",
   sheet:
     "Create the requested study material with clear headings, key ideas and concise recall questions. Respect the requested format and cite the evidence.",
-  chat: "Answer the question directly in the user's language. Give the conclusion first, then the supporting reasoning. For 'why' or 'how', explain the mechanism step by step. For a worked example, use only quantities supported by the evidence. For a follow-up, resolve references using prior context, then re-check the claim against the current evidence. Never reuse a previous citation number. Distinguish an inference from a statement in the source. If evidence is partial, identify the missing detail and suggest one precise way to check it. Keep short answers short.",
+  chat: "Answer the question directly in the user's language. Give the conclusion first, then the supporting reasoning. For 'why' or 'how', explain the mechanism step by step. For a worked example, use only quantities supported by the evidence. For a follow-up, resolve references using prior context, then re-check the claim against the current evidence. When asked to simplify, translate or explain the previous answer, rephrase only its main point in the requested language. Do not continue to a new topic or lesson. Never reuse a previous citation number. Distinguish an inference from a statement in the source. If evidence is partial, identify the missing detail and suggest one precise way to check it. Keep short answers short.",
   summary:
     "Write a concise, structured overview. Cover main ideas, important details and limitations. Explain rather than just quoting. Mention gaps in coverage.",
   quality:
@@ -99,7 +99,12 @@ export function refersBack(text: string) {
 
 // Resolve references against current, in-scope rows only. Never take old
 // answer text, external web snippets or deleted files as fresh evidence.
-export function contextRows(all: Evidence[], refs: Passage[], limit = 8) {
+export function contextRows(
+  all: Evidence[],
+  refs: Passage[],
+  limit = 8,
+  neighbors = true,
+) {
   const selected = new Set<Evidence>();
   const hits: number[] = [];
   for (const c of refs.slice(0, 8)) {
@@ -113,6 +118,7 @@ export function contextRows(all: Evidence[], refs: Passage[], limit = 8) {
       hits.push(i);
     }
   }
+  if (!neighbors) return [...selected].slice(0, limit);
   for (const i of hits)
     for (const j of [i + 1, i - 1]) {
       if (

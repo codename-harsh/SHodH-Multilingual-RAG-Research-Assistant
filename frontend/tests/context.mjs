@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { shortlist, refersBack, contextRows, prompt } from "../lib/research.ts";
+import { intent, rephraseFollowUp } from "../lib/intent.ts";
+test("Rephrasing in Hinglish stays on the last cited subject instead of starting a lesson", () => {
+  for (const q of [
+    "Isko simple Hinglish mein samjhao",
+    "Pichla answer simple Hinglish mein samjhao, sirf usi topic par. Technical terms English mein rakho.",
+    "Explain that in simpler terms, one idea at a time.",
+    "इसे आसान भाषा में समझाओ",
+  ]) {
+    assert.equal(rephraseFollowUp(q), true, q);
+    assert.equal(intent(q), "chat", q);
+  }
+  assert.equal(rephraseFollowUp("Explain this chapter"), false);
+  const rows = [row(1, "Glacial flour"), row(2, "Thermocline")];
+  assert.deepEqual(contextRows(rows, [rows[0]], 6, false), [rows[0]]);
+});
 function row(page, text_snippet, doc_id = "a") {
   return {
     page,
