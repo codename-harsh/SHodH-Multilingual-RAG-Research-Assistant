@@ -58,7 +58,6 @@ html {
   width: fit-content;
 }
 .logo svg {
-  color: var(--lav);
   width: 29px;
 }
 .scene .mast nav {

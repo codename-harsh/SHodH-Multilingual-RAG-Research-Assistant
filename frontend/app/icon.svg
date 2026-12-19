@@ -1,17 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
-  <rect width="40" height="40" rx="9" fill="#040705"/>
-  <g fill="#35ec71">
-    <path id="ray" d="M18 2 Q25 7 21 17 L19 17 Q21 10 15 5Z"/>
-    <use href="#ray" transform="rotate(30 20 20)"/>
-    <use href="#ray" transform="rotate(60 20 20)"/>
-    <use href="#ray" transform="rotate(90 20 20)"/>
-    <use href="#ray" transform="rotate(120 20 20)"/>
-    <use href="#ray" transform="rotate(150 20 20)"/>
-    <use href="#ray" transform="rotate(180 20 20)"/>
-    <use href="#ray" transform="rotate(210 20 20)"/>
-    <use href="#ray" transform="rotate(240 20 20)"/>
-    <use href="#ray" transform="rotate(270 20 20)"/>
-    <use href="#ray" transform="rotate(300 20 20)"/>
-    <use href="#ray" transform="rotate(330 20 20)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="#f8fafc">
+  <rect width="48" height="48" rx="11" fill="#0c111a"/>
+  <g transform="translate(3 3) scale(.875)">
+    <path fill="#a6b7cf" d="M19 4H29L47 40 34 34 24 14Z"/>
+    <path d="M1 40 19 4H29L14 34Z"/>
+    <path d="M15 38 18 32 24 35V43Z"/>
+    <path fill="#a6b7cf" d="M24 35 30 32 33 38 24 43Z"/>
   </g>
 </svg>

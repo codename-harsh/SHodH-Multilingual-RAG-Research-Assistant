@@ -131,12 +131,6 @@ dialog {
   font-weight: 700;
   width: fit-content;
 }
-.logo svg {
-  transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.logo:hover svg {
-  transform: rotate(90deg);
-}
 nav,
 .chip,
 .icon,

@@ -79,7 +79,6 @@
 .showcase .mast .logo svg {
   width: 46px;
   height: 46px;
-  color: var(--lav);
 }
 .showcase .mast > div {
   gap: clamp(24px, 10vw, 310px);

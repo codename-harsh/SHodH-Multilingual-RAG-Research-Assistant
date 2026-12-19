@@ -16,22 +16,27 @@ import { PointerLight } from "./pointer-light";
 
 import { MotionProvider, MotionButton, useMotion } from "./motion";
 
-export function Mark() {
+function Mark() {
   return (
     <svg
       width="35"
       height="35"
-      viewBox="0 0 40 40"
+      viewBox="0 0 48 48"
       fill="currentColor"
-      aria-hidden
+      aria-hidden="true"
     >
-      {Array.from({ length: 12 }, (_, i) => (
-        <path
-          key={i}
-          transform={"rotate(" + 30 * i + " 20 20)"}
-          d="M18 2 Q25 7 21 17 L19 17 Q21 10 15 5Z"
-        />
-      ))}
+      <defs>
+        <linearGradient id="av-fold" x1="0" y1="0" x2=".6" y2="1">
+          <stop stopColor="var(--fold-shadow)" />
+          <stop offset="1" stopColor="var(--fold-light)" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#av-fold)" d="M19 4H29L47 40 34 34 24 14Z" />
+      <path d="M1 40 19 4H29L14 34Z" />
+      <g className="mark-book">
+        <path d="M15 38 18 32 24 35V43Z" />
+        <path fill="var(--fold-light)" d="M24 35 30 32 33 38 24 43Z" />
+      </g>
     </svg>
   );
 }
@@ -62,7 +67,7 @@ function Content({ children }: { children: React.ReactNode }) {
       {playing && <PointerLight />}
       <div className="stars" aria-hidden />
       <header className="mast">
-        <Link href="/" className="logo">
+        <Link href="/" className="logo" aria-label="ANVYRITH home">
           <Mark />
           <span>ANVYRITH</span>
         </Link>
